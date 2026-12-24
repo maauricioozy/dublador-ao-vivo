@@ -1,0 +1,56 @@
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servidor:
+    name: Servidor no Python ${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Chave, tetos, gasto e proteção
+        run: python -X utf8 teste/testar_servidor.py
+
+  conexao:
+    name: Conexão, oito horas simuladas e tocador
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Quedas, trocas, silêncio, atraso e cortes
+        run: node --test teste/sessao.test.mjs teste/sessao-longa.test.mjs teste/tocador.test.mjs
+
+  abrir:
+    name: Extrair, abrir e fechar pelo atalho
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Montar o ZIP como o da versão publicada
+        run: git archive --format=zip -o dublador-ao-vivo.zip HEAD
+      - name: Usuário inventado, pasta nova e computador sem Python
+        run: python -X utf8 teste/abrir_do_zero.py dublador-ao-vivo.zip

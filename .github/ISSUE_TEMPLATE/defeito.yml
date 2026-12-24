@@ -1,0 +1,29 @@
+name: Algo não funcionou
+description: Conte o que aconteceu. Não precisa entender de programação.
+labels: [defeito]
+body:
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu. Um print ajuda muito. Cubra nomes e dados pessoais, e nunca cole a sua chave do Gemini.
+    validations:
+      required: true
+  - type: dropdown
+    id: navegador
+    attributes:
+      label: Em qual navegador?
+      options: [Chrome, Edge, Outro]
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão
+      description: Está no topo do arquivo CHANGELOG.md.
+  - type: textarea
+    id: conexao
+    attributes:
+      label: O que aparece em "Som e conexão"?
+      description: Fica no pé da tela do Dublador. Copie os números, se o problema foi atraso, corte ou queda.
+      render: text

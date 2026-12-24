@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dublador ao Vivo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%23141416'/%3E%3Cpath d='M6 11v6m4-9v12m4-10v8m4-11v14m4-10v6' fill='none' stroke='%235fd6bd' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/estilo.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body data-estado="parado">
+<main class="painel">
+
+<header class="topo">
+  <a class="marca" href="/" aria-label="Dublador ao Vivo, início">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10v8m5-13v18m5-15v12m5-17v22m5-15v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>Dublador<span class="ao-vivo">ao vivo</span></span>
+  </a>
+  <span class="idioma" id="selo">Mais de 70 idiomas para português</span>
+</header>
+
+<section class="comando" aria-label="Controle da dublagem">
+  <div class="status-linha">
+    <span class="estado" role="status"><i></i><span id="estado-texto">Parado</span></span>
+    <span id="fonte">Áudio de uma guia do Chrome ou do Edge</span>
+  </div>
+  <div class="principal">
+    <div class="chamada"><h1 id="titulo">Ouça em português.</h1><p id="instrucao"></p></div>
+    <button class="iniciar" id="botao" type="button"><span id="botao-icone" aria-hidden="true">▶</span><span id="botao-texto">Começar a dublar</span></button>
+  </div>
+  <div id="aviso" class="aviso" role="alert" hidden><span id="aviso-texto"></span> <button class="texto-botao" id="assumir" type="button" hidden>Usar nesta janela</button></div>
+
+  <form id="chave-painel" class="chave-painel" hidden>
+    <h2 id="chave-titulo">Falta só a sua chave do Gemini</h2>
+    <p>A tradução é feita pelo serviço do Google. Você cria a chave no Google AI Studio e cola aqui uma vez. Ela fica guardada neste computador e só é usada para falar com o Google.</p>
+    <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Criar a chave no Google AI Studio <span aria-hidden="true">↗</span></a></p>
+    <div class="chave-linha">
+      <label for="chave">Chave do Gemini</label>
+      <input id="chave" class="segredo" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" required>
+      <button class="iniciar" id="chave-guardar" type="submit">Guardar a chave</button>
+      <button class="texto-botao" id="chave-cancelar" type="button" hidden>Cancelar</button>
+    </div>
+    <p class="chave-erro" id="chave-erro" role="alert" hidden></p>
+    <p class="dica"><b>Quanto custa?</b> Com cobrança ativada na conta do Google, cerca de US$ 2,21 por hora de fala. Sem cobrança ativada, o Google não cobra, mas limita o uso, aproveita o áudio para melhorar os produtos dele e pode mostrar trechos a revisores: não use com conversa sigilosa.</p>
+  </form>
+
+  <div class="leituras" aria-label="Atraso e gasto">
+    <div><span class="rotulo">Atraso da dublagem</span><strong id="atraso">Não medido</strong><small id="atraso-nota">Aparece na primeira fala</small></div>
+    <div><span class="rotulo">Gasto desta sessão</span><strong id="gasto">US$ 0,00</strong><small id="restante"></small></div>
+    <div><span class="rotulo">Gasto do mês</span><strong id="mes">US$ 0,00</strong><small id="mes-nota"></small></div>
+  </div>
+  <div class="limite">
+    <label>Parar em <select id="teto"></select></label><span id="teto-tempo"></span>
+    <label>Teto do mês <select id="teto-mes"></select></label>
+    <progress id="progresso" value="0" max="1" aria-label="Parte do teto da sessão já gasta"></progress>
+  </div>
+</section>
+
+<div class="conteudo">
+  <section class="mixer" aria-labelledby="som-titulo">
+    <div class="secao-topo"><h2 id="som-titulo">O que você ouve</h2><span class="sinal"><span id="nivel-texto">Sem sinal</span><meter id="nivel" min="0" max="1" value="0" aria-label="Volume do som original"></meter></span></div>
+    <div class="volume"><label for="dublagem">Voz em português <output id="dublagem-valor" for="dublagem">100%</output></label><input id="dublagem" type="range" min="0" max="100" value="100"></div>
+    <div class="volume"><label for="original">Som original <output id="original-valor" for="original">0%</output></label><input id="original" type="range" min="0" max="100" value="0"></div>
+    <div class="voz"><label for="voz">Tipo de voz</label><select id="voz"><option value="imitar">Imita quem fala</option><option value="feminina">Feminina fixa</option><option value="masculina">Masculina fixa</option></select></div>
+    <p class="dica">Um pouco do som original deixa o ambiente do vídeo no fundo.</p>
+  </section>
+
+  <section class="legendas" aria-labelledby="legendas-titulo">
+    <div class="secao-topo"><h2 id="legendas-titulo">Acompanhe a conversa</h2><button class="texto-botao" id="acompanhar" type="button" aria-pressed="true">Seguir texto</button></div>
+    <div class="textos">
+      <article class="traduzido"><h3>Em português <span>Tradução</span></h3><div class="rolagem" tabindex="0" role="region" aria-label="Texto em português"><div id="traducao" class="transcricao"><p class="vazio">A tradução aparece aqui quando a fala começar.</p></div></div></article>
+      <article class="original"><h3>No original <span>Transcrição</span></h3><div class="rolagem" tabindex="0" role="region" aria-label="Texto original"><div id="fala" class="transcricao"><p class="vazio">O que está sendo dito, no idioma do vídeo.</p></div></div></article>
+    </div>
+  </section>
+
+  <section class="guia" aria-label="Ajuda e diagnóstico">
+    <details class="ajuda"><summary>Como escolher a guia</summary>
+      <p>Clique em <b>Começar a dublar</b>, escolha a guia do vídeo e deixe marcado <b>Compartilhar também o áudio da guia</b>. O som dela passa a sair por aqui, já em português.</p>
+      <p>O navegador pede essa permissão a cada início. Vídeos com proteção contra cópia podem vir sem som.</p>
+    </details>
+    <details class="ajuda"><summary>Som e conexão</summary>
+      <dl class="diagnostico">
+        <div><dt>Som pronto para tocar</dt><dd id="folga">0,00 s</dd></div>
+        <div><dt>Cortes no meio da fala</dt><dd id="cortes">0</dd></div>
+        <div><dt>Quedas de conexão</dt><dd id="quedas">0</dd></div>
+        <div><dt>Fala perdida</dt><dd id="perdida">0,0 s</dd></div>
+        <div><dt>Economizado em silêncio</dt><dd id="economia">00:00</dd></div>
+      </dl>
+      <p>O atraso é medido entre a fala original e o som em português que sai da caixa.</p>
+    </details>
+    <details class="ajuda"><summary>Chave do Gemini</summary>
+      <p id="chave-situacao"></p>
+      <p class="chave-acoes"><button class="texto-botao" id="chave-trocar" type="button">Trocar a chave</button> <button class="texto-botao" id="chave-apagar" type="button">Apagar deste computador</button></p>
+    </details>
+  </section>
+</div>
+
+<footer>
+  <span id="rodape-status"></span>
+  <button class="texto-botao" id="fechar" type="button">Fechar aplicativo</button>
+  <a href="/comparativo" target="_blank" rel="noopener">Custo e atraso <span aria-hidden="true">↗</span></a>
+</footer>
+
+</main>
+<audio id="som-original" hidden></audio>
+</body>
+</html>

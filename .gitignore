@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Integração com um cofre de chaves próprio, se você criar uma: ver pelo_cofre() em abrir.py
+privado/
+
+# Editores e Windows
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini

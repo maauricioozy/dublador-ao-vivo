@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vídeo de demonstração</title>
+<style>
+  :root { color-scheme: light; --tinta: #141416; --papel: #fbfbfa; --cor: #0f7b6c; --fio: #d2d2ce; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #e3e3e0; color: var(--tinta); font: 16px/1.5 'Segoe UI', sans-serif; }
+  main { width: min(1040px, 94vw, (100vh - 112px) * 16 / 9); }
+  .palco { position: relative; aspect-ratio: 16 / 9; background: var(--papel); border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px #1414162e; }
+  .cena { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .legenda { position: absolute; left: 6%; right: 6%; bottom: 9%; min-height: 3em; display: flex; align-items: flex-end; justify-content: center; text-align: center; font-size: clamp(18px, 2.6vw, 28px); font-weight: 600; }
+  .selo { position: absolute; top: 5%; left: 4%; padding: 4px 12px; border: 2px solid var(--tinta); border-radius: 99px; font-size: 14px; font-weight: 700; letter-spacing: .04em; }
+  .barra { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+  button { min-width: 116px; min-height: 48px; border: 0; border-radius: 8px; background: var(--tinta); color: var(--papel); font: inherit; font-weight: 700; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--cor); outline-offset: 3px; }
+  progress { flex: 1; height: 6px; border: 0; border-radius: 6px; overflow: hidden; }
+  progress::-webkit-progress-bar { background: var(--fio); }
+  progress::-webkit-progress-value { background: var(--cor); }
+</style>
+</head>
+<body>
+<main>
+  <div class="palco">
+    <canvas class="cena" id="cena" width="1600" height="900" aria-label="Ondas que acompanham a voz"></canvas>
+    <span class="selo">ENGLISH</span>
+    <div class="legenda" id="legenda">Press play</div>
+  </div>
+  <div class="barra"><button id="tocar" type="button">Play</button><progress id="andamento" value="0" max="1" aria-label="Andamento"></progress></div>
+</main>
+<audio id="som" src="/ingles.wav" preload="auto"></audio>
+<script>
+  const $ = (id) => document.getElementById(id), som = $('som');
+  const FRASES = [[0, 'Good morning, everyone.'], [2.1, 'Today we are launching a new model for developers.'],
+    [5.5, 'It is faster, cheaper, and much better at writing code.'], [9.9, "We can't wait to see what you build with it."]];
+  let contexto, analisador, dados = new Uint8Array(64);
+  $('tocar').onclick = () => (som.paused ? tocar() : som.pause());
+  async function tocar() {
+    if (!contexto) {
+      contexto = new AudioContext();
+      analisador = contexto.createAnalyser();
+      analisador.fftSize = 128;
+      analisador.smoothingTimeConstant = .72;
+      const fonte = contexto.createMediaElementSource(som);
+      fonte.connect(analisador);
+      fonte.connect(contexto.destination);
+    }
+    await contexto.resume();
+    await som.play();
+  }
+  som.onplay = () => { $('tocar').textContent = 'Pause'; };
+  som.onpause = () => { $('tocar').textContent = 'Play'; };
+  const c = $('cena').getContext('2d');
+  (function quadro() {
+    c.clearRect(0, 0, 1600, 900);
+    if (analisador) analisador.getByteFrequencyData(dados);
+    const n = 44;
+    for (let i = 0; i < n; i++) {
+      const longe = Math.abs(i - n / 2 + .5) / (n / 2), forca = (dados[Math.floor(longe * 34) + 1] || 0) / 255;
+      const altura = 14 + forca * 420 * (1 - longe * .55), x = 800 + (i - n / 2 + .5) * 26;
+      c.fillStyle = i % 4 ? '#141416' : '#0f7b6c';
+      c.beginPath();
+      c.roundRect(x - 7, 390 - altura / 2, 14, altura, 7);
+      c.fill();
+    }
+    if (som.currentTime > 0) $('legenda').textContent = som.ended ? '' : FRASES.findLast(([t]) => som.currentTime >= t)[1];
+    $('andamento').value = som.duration ? som.currentTime / som.duration : 0;
+    requestAnimationFrame(quadro);
+  })();
+</script>
+</body>
+</html>

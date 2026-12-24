@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custo e atraso · Dublador ao Vivo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%23141416'/%3E%3Cpath d='M6 11v6m4-9v12m4-10v8m4-11v14m4-10v6' fill='none' stroke='%235fd6bd' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<main class="relatorio">
+
+<header class="topo">
+  <span class="marca">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 10v8m5-13v18m5-15v12m5-17v22m5-15v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>Dublador<span class="ao-vivo">ao vivo</span></span>
+  </span>
+  <span class="idioma">A dublagem continua na outra guia</span>
+</header>
+
+<h1>Quanto custa e quanto demora.</h1>
+<p class="abre">Uma hora de fala sem pausa custa cerca de <b>US$ 2,21</b>, e a voz em português acompanha a original com <b>2 a 5 segundos</b> de atraso. Veja de onde vêm esses números e como os outros serviços se saem.</p>
+
+<section>
+  <h2>De onde vem o atraso</h2>
+  <progress class="partes" value="4.23" max="4.44" aria-label="Dos 4,4 segundos, 4,2 são do serviço de tradução e 0,2 do Dublador"></progress>
+  <dl class="legenda">
+    <div class="servico"><dt>Serviço do Google</dt><dd>4,2 s</dd></div>
+    <div class="programa"><dt>Dublador e navegador</dt><dd>0,2 s</dd></div>
+  </dl>
+  <p>Quase todo o tempo é do serviço, que precisa ouvir um pedaço da frase antes de traduzir. O Dublador soma cerca de 0,2 segundo para capturar, guardar uma folga contra soluços da internet e tocar.</p>
+  <p class="nota">Medido no navegador com uma sessão real do Gemini 3.5, gravada e repetida. O modelo usado hoje, o Gemini 4, começa a falar antes: veja a comparação abaixo.</p>
+</section>
+
+<section>
+  <h2 id="servicos">Os serviços no mesmo teste</h2>
+  <div class="tabela" tabindex="0" role="region" aria-labelledby="servicos">
+  <table class="servicos">
+    <thead><tr><th scope="col">Serviço</th><th scope="col">Até a primeira voz</th><th scope="col">Atraso durante a fala</th><th scope="col">Tradução<small>0 a 1</small></th><th scope="col">Voz natural<small>1 a 5</small></th><th scope="col">Parecida com quem fala<small>−1 a 1</small></th><th scope="col">Preço por hora</th></tr></thead>
+    <tbody>
+      <tr class="usado"><th scope="row">Gemini 4 Live Translate<small>O que o Dublador usa</small></th><td>1,83 s<meter max="7.5" value="1.83"></meter></td><td>4,81 s<meter max="7.5" value="4.81"></meter></td><td>0,64</td><td>3,08</td><td>0,24</td><td>US$ 2,21</td></tr>
+      <tr><th scope="row">GPT Realtime Translate<small>OpenAI</small></th><td>2,72 s<meter max="7.5" value="2.72"></meter></td><td>4,43 s<meter max="7.5" value="4.43"></meter></td><td>0,53</td><td>2,72</td><td>0,12</td><td>US$ 2,04</td></tr>
+      <tr><th scope="row">Gemini 3.5 Live Translate<small>Reserva do Dublador</small></th><td>3,20 s<meter max="7.5" value="3.20"></meter></td><td>4,00 s<meter max="7.5" value="4.00"></meter></td><td>0,54</td><td>2,93</td><td>0,20</td><td>US$ 2,21</td></tr>
+      <tr><th scope="row">Qwen 3.8 LiveTranslate<small>Alibaba</small></th><td>3,41 s<meter max="7.5" value="3.41"></meter></td><td>6,96 s<meter max="7.5" value="6.96"></meter></td><td>0,66</td><td>3,23</td><td>0,03</td><td>US$ 1,54</td></tr>
+      <tr><th scope="row">GPT Live 1<small>OpenAI, feito para conversar</small></th><td>6,23 s<meter max="7.5" value="6.23"></meter></td><td>7,24 s<meter max="7.5" value="7.24"></meter></td><td>0,63</td><td>2,88</td><td>0,06</td><td>US$ 3,00</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>O Gemini 4 é o que começa a falar mais cedo, e a tradução dele fica quase empatada com a melhor.</li>
+    <li>Em fala corrida, o Gemini 3.5 anda mais perto da pessoa (4,00 contra 4,81 segundos), mas traduz pior.</li>
+    <li>O Qwen traduz um pouco melhor, soa mais natural e custa menos. Em troca, demora mais e não imita a voz de quem fala.</li>
+  </ul>
+  <p class="nota">Teste feito pelo próprio Google e publicado em dezembro de 2026: 1.500 trechos de fala em 12 pares de idiomas, com inglês e português entre eles (<a href="https://deepmind.google/models/evals-methodology/gemini-4-live-translate/" target="_blank" rel="noopener noreferrer">método e resultados</a>). Nos dois atrasos, menos é melhor. Preços com o mesmo tempo de fala na entrada e na saída, pelas tabelas do <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">Google</a>, da <a href="https://developers.openai.com/api/docs/pricing" target="_blank" rel="noopener noreferrer">OpenAI</a> e da <a href="https://www.alibabacloud.com/help/en/model-studio/qwen3-8-livetranslate-flash-realtime" target="_blank" rel="noopener noreferrer">Alibaba</a>, que cobra o texto à parte. Consulta em 23/12/2026.</p>
+</section>
+
+<section>
+  <h2>Quanto dá na prática</h2>
+  <div class="tabela">
+  <table class="tempos">
+    <thead><tr><th scope="col">Fala dublada</th><th scope="col">10 min</th><th scope="col">30 min</th><th scope="col">1 hora</th><th scope="col">2 horas</th></tr></thead>
+    <tbody><tr><th scope="row">Gasto estimado</th><td>US$ 0,37</td><td>US$ 1,10</td><td>US$ 2,21</td><td>US$ 4,42</td></tr></tbody>
+  </table>
+  </div>
+  <p>O Google cobra o som que recebe (US$ 0,0053 por minuto) e o som que devolve (US$ 0,0315 por minuto). Depois de 8 segundos sem som, o Dublador para de enviar e a conta para junto. Música de fundo conta como som.</p>
+  <p>O gasto na tela é uma estimativa feita neste computador, e os tetos param a dublagem por aqui. A conta oficial é a do Google, onde você também pode pôr um limite mensal: abra <a href="https://aistudio.google.com/spend" target="_blank" rel="noopener noreferrer">Gastos no AI Studio</a> e edite o limite do projeto. O bloqueio de lá pode levar cerca de 10 minutos para agir.</p>
+</section>
+
+<section>
+  <h2>Dá para usar sem pagar?</h2>
+  <ul>
+    <li><b>Chave do Gemini sem cobrança ativada.</b> O Google libera este modelo de graça, com limite de uso. Em troca, aproveita o áudio para melhorar os produtos dele e pode mostrar trechos a revisores: não use com conversa sigilosa.</li>
+    <li><b>Google Tradutor no celular.</b> Traduz a conversa ao vivo no fone de ouvido, de graça, ouvindo pelo microfone. Serve bem para uma vez ou outra; o Dublador pega o som limpo direto da guia.</li>
+    <li><b>Tudo no próprio computador.</b> Testamos com Whisper e a voz do Windows: a primeira voz sai em 2 segundos, mas a tradução erra mais, a voz é robótica, o fim da fala chega 4 segundos mais tarde do que com o Google e é preciso uma placa NVIDIA. Por isso não entrou no programa.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>
