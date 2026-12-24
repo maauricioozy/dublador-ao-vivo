@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Hear in Portuguese whatever is playing in a Chrome or Edge tab. It is for people who want to follow a class, a talk or a live stream in another language while it happens, with the voice about four seconds behind the speaker.
+Hear in Portuguese whatever is playing in a Chrome or Edge tab. It is for people who want to follow a class, a talk or a live stream in another language while it happens, with the voice 2 to 6 seconds behind the speaker.
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0f7b6c?style=flat-square" alt="MIT license"></a>
@@ -17,12 +17,12 @@ Hear in Portuguese whatever is playing in a Chrome or Edge tab. It is for people
 **[Download](https://github.com/maauricioozy/dublador-ao-vivo/releases/latest/download/dublador-ao-vivo.zip)** · **[Install](#install)** · **[How to use](#how-to-use)** · **[Português](README.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="A video in English starts playing. Four seconds later the voice in Portuguese comes in, and the text shows up in both languages.">
+  <img src="docs/demo.gif" alt="A video in English starts playing. Two seconds later the voice in Portuguese comes in, and the text shows up in both languages.">
 </p>
 
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/maauricioozy/dublador-ao-vivo@main/docs/demo.mp4">Listen to the same demo, with sound</a></p>
 
-<p align="center"><sub>The screen, the translation and the timing come from the app, with a real Gemini session recorded and played back. The English video and the frame with the tabs were made for the demo.</sub></p>
+<p align="center"><sub>The screen, the translation and the timing come from the app, with a real Gemini session recorded and played back. Live, the voice started 2.3 to 2.6 seconds after the speech. The English video and the frame with the tabs were made for the demo.</sub></p>
 
 > [!IMPORTANT]
 > The app is free, the translation is not. It runs on your own key for Gemini, the Google service that translates, and costs about US$ 2.21 per hour of speech. [See the numbers](#shows-the-cost-and-stops-at-the-limit).
@@ -72,7 +72,7 @@ The key is the code that links the app to your Google account. Windows encrypts 
 
 A page inside the app shows where the delay comes from and compares five voice translation services, with prices and sources. The comparison test is Google's own.
 
-![Cost and delay page, with the 4.4 seconds broken down and the table of the five services.](docs/telas/custo.png)
+![Cost and delay page, with the 2.4 seconds until the voice starts broken down and the table of the five services.](docs/telas/custo.png)
 
 ## Install
 
@@ -125,19 +125,20 @@ The Dublador tab has to stay open, but it can sit behind the others. If you clos
 
 What it does not do:
 
-- It does not remove the delay, which stays around 4 seconds. Almost all of it belongs to the service, which needs to hear part of the sentence before translating.
+- It does not remove the delay. The voice starts about 2 seconds after the speaker and, in continuous speech, ends 4 to 6 seconds later. Almost all of that belongs to the service, which needs to hear part of the sentence before translating.
+- The fixed voices, female and male, start about 1.5 seconds later than the one that imitates the speaker.
+- When two people are talking, the translation follows both, but the Portuguese voice does not change from one to the other.
 - It only dubs into Brazilian Portuguese.
 - It does not tell music from speech. Music with nobody talking counts as sound and is charged.
-- When the internet drops, it keeps 6 seconds of speech. Anything beyond that is lost.
-- The cost on the screen is an estimate. The official bill is Google's. As a second safety catch, set a monthly limit under [Spend in AI Studio](https://aistudio.google.com/spend).
+- When the internet drops, it keeps 6 seconds of speech. Anything beyond that is lost, and the text may repeat a passage when it comes back.
+- The cost on the screen is an estimate, which came out 2% above the usage reported by Google in 13 test sessions. The official bill is Google's. As a second safety catch, set a monthly limit under [Spend in AI Studio](https://aistudio.google.com/spend).
 - Copy-protected video may come without sound.
 - Google asks for users to be 18 or older and for professional or business use. In the European Union, Switzerland and the United Kingdom, it requires billing to be turned on.
 
 What was not tested:
 
-- Gemini 4, which the app uses today, was not tested with real speech. The delay stated here was measured with a real session of Gemini 3.5, the app's backup, recorded and played back.
-- The fixed voices, female and male, were not tested with the Google service.
-- Very fast speech, music over the voice and two people talking at once were not tested.
+- The tests with the Google service used synthetic voices in English, in clips of up to 20 seconds. Spontaneous speech, accents and slang were not tested.
+- Fast speech, soft background music and two people taking turns were tested once each. Loud music and people talking at the same time were not.
 - Google advertises more than 70 input languages. Only English was tested.
 - The tests used Edge on Windows 11. Chrome has the same engine but was not tested, and neither was the window where you pick the tab. Windows 10, Mac and Linux were not tested either.
 - Subscription services, video calls and a key without billing were not tested.
@@ -179,7 +180,7 @@ In the window where you pick the tab, leave **Also share tab audio** on. Also ch
 <details>
 <summary><b>Can the delay be shorter?</b></summary>
 
-Hardly. Of the 4.4 seconds measured, 4.2 belong to the service. Dublador adds 0.2 to capture the sound, keep some slack against internet hiccups and play it. The **Custo e atraso** (cost and delay) link, at the bottom of the screen, shows the breakdown.
+Hardly. Of the 2.4 seconds until the voice starts, 2.2 belong to the service. Dublador adds 0.2 to capture the sound, keep some slack against internet hiccups and play it. The **Custo e atraso** (cost and delay) link, at the bottom of the screen, shows the breakdown.
 </details>
 
 <details>

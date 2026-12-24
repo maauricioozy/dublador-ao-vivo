@@ -7,6 +7,7 @@
 //   - queda de rede, resposta lenta e conexão muda viram nova tentativa, nunca fim da dublagem;
 //   - perto do limite de uma hora por conexão, a próxima abre antes de a atual fechar, e a fala antiga termina primeiro;
 //   - aba em silêncio não gasta: a sessão espera e volta sozinha quando o som volta;
+//   - o serviço traduz em passos de 1 s, então a fala que começa abre um passo novo: silêncio na frente dela atrasaria a voz;
 //   - depois de o computador dormir, o som velho é descartado e a conexão recomeça.
 
 export const LIMITES = Object.freeze({
@@ -17,7 +18,7 @@ export const LIMITES = Object.freeze({
   suspensao: 5000,       // sem nenhum bloco por esse tempo: o computador dormiu
   silencio: 8000,        // silêncio total antes de parar de enviar
   pausa: 100000,         // conexão mantida em pausa (o serviço fecha em 120 s)
-  preparo: 700,          // som guardado antes da volta da fala
+  preparo: 100,          // silêncio mantido antes da fala que começa
   escoarMin: 4000, escoarMax: 9000,   // tempo para a última frase sair
   rotacao: 60000,        // antecedência da troca em relação ao vencimento
   idade: 55 * 60000,     // idade máxima de uma conexão
@@ -31,7 +32,9 @@ export const LIMITES = Object.freeze({
 export const FATAIS = new Set(['sem_chave', 'chave_recusada', 'limite_sessao', 'limite_mes', 'ocupado', 'assumida', 'sem_custo', 'recusado', 'servidor']);
 
 const BLOCO = 100;       // duração de cada bloco de som, em milissegundos
+const PASSO = 10;        // blocos em cada passo do serviço
 const VOLUME_MUDO = 0.0006, VOLUME_VOZ = 0.004;
+const SILENCIO = Object.freeze({ pcm: new ArrayBuffer(3200), volume: 0 });
 
 export function paraBase64(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -116,9 +119,10 @@ export class Sessao {
       this.guardar(bloco, mudo ? this.L.preparo : this.L.fila);
       if (!mudo) this.retomar();
     } else if (this.estado !== 'encerrando') {
-      if (this.atual?.fase === 'pronta') this.mandar(this.atual, bloco);
-      else this.guardar(bloco, this.L.fila);
-      if (mudo && agora - this.mudoDesde >= this.L.silencio && this.atual?.fase === 'pronta') this.esperar();
+      const c = this.atual, pronta = c?.fase === 'pronta';
+      this.guardar(bloco, this.L.fila);
+      if (pronta) this.despejar(c);
+      if (pronta && mudo && agora - this.mudoDesde >= this.L.silencio) this.esperar();
     }
     this.bater();
   }
@@ -135,12 +139,21 @@ export class Sessao {
 
   mandar(c, bloco) {
     c.ws.send(JSON.stringify({ realtimeInput: { audio: { data: paraBase64(bloco.pcm), mimeType: 'audio/pcm;rate=16000' } } }));
+    c.enviados++;
     this.recentes.push(bloco);
     if (this.recentes.length * BLOCO > this.L.repetir) this.recentes.shift();
     this.aoConsumo({ entrada: BLOCO / 1000 });
   }
 
-  despejar(c) { for (const b of this.fila.splice(0)) this.mandar(c, b); }
+  // Uma conexão nova só começa a receber som quando a fala começa.
+  despejar(c) {
+    if (!c.enviados) {
+      const fala = this.fila.findIndex((b) => b.volume >= VOLUME_MUDO), mudos = fala < 0 ? this.fila.length : fala;
+      this.fila.splice(0, Math.max(0, mudos - this.L.preparo / BLOCO));
+      if (fala < 0) return;
+    }
+    for (const b of this.fila.splice(0)) this.mandar(c, b);
+  }
 
   fimDoEnvio(c) {
     try { c.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch { /* já fechou */ }
@@ -150,8 +163,10 @@ export class Sessao {
   // ------------------------------------------------------------------ silêncio
 
   esperar() {
-    this.fimDoEnvio(this.atual);
-    this.atual.fase = 'pausada';
+    const c = this.atual;
+    while (c.enviados % PASSO) this.mandar(c, SILENCIO);       // completa o passo, para a próxima fala abrir um novo
+    if (c.enviados) this.fimDoEnvio(c); else c.fimEnvio = this.relogio();
+    c.fase = 'pausada';
     if (this.proxima) { this.soltar(this.proxima); this.proxima = null; }
     this.fila = [];
     this.recentes = [];
@@ -177,7 +192,7 @@ export class Sessao {
   conectar(troca = false) {
     const agora = this.relogio();
     const c = { n: ++this.contador, fase: 'token', desde: agora, ultimaMsg: agora, ultimaVoz: 0, prontaEm: 0, vence: 0,
-      fimEnvio: 0, trocar: false, temVoz: false, completou: false, fila: [], ws: null };
+      enviados: 0, fimEnvio: 0, trocar: false, temVoz: false, completou: false, fila: [], ws: null };
     if (troca) this.proxima = c;
     else { this.atual = c; this.mudar(this.jaDublou ? 'reconectando' : 'conectando'); }
     const g = this.guardado;

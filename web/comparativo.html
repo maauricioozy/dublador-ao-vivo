@@ -19,17 +19,18 @@
 </header>
 
 <h1>Quanto custa e quanto demora.</h1>
-<p class="abre">Uma hora de fala sem pausa custa cerca de <b>US$ 2,21</b>, e a voz em português acompanha a original com <b>2 a 5 segundos</b> de atraso. Veja de onde vêm esses números e como os outros serviços se saem.</p>
+<p class="abre">Uma hora de fala sem pausa custa cerca de <b>US$ 2,21</b>, e a voz em português acompanha a original com <b>2 a 6 segundos</b> de atraso. Veja de onde vêm esses números e como os outros serviços se saem.</p>
 
 <section>
   <h2>De onde vem o atraso</h2>
-  <progress class="partes" value="4.23" max="4.44" aria-label="Dos 4,4 segundos, 4,2 são do serviço de tradução e 0,2 do Dublador"></progress>
+  <progress class="partes" value="2.23" max="2.43" aria-label="Dos 2,4 segundos até a voz começar, 2,2 são do serviço de tradução e 0,2 do Dublador"></progress>
   <dl class="legenda">
-    <div class="servico"><dt>Serviço do Google</dt><dd>4,2 s</dd></div>
+    <div class="servico"><dt>Serviço do Google</dt><dd>2,2 s</dd></div>
     <div class="programa"><dt>Dublador e navegador</dt><dd>0,2 s</dd></div>
   </dl>
-  <p>Quase todo o tempo é do serviço, que precisa ouvir um pedaço da frase antes de traduzir. O Dublador soma cerca de 0,2 segundo para capturar, guardar uma folga contra soluços da internet e tocar.</p>
-  <p class="nota">Medido no navegador com uma sessão real do Gemini 3.5, gravada e repetida. O modelo usado hoje, o Gemini 4, começa a falar antes: veja a comparação abaixo.</p>
+  <p>A voz em português começa cerca de 2,4 segundos depois da fala. Quase todo esse tempo é do serviço, que precisa ouvir um pedaço da frase antes de traduzir. O Dublador soma cerca de 0,2 segundo para capturar, guardar uma folga contra soluços da internet e tocar.</p>
+  <p>Em fala corrida, a tradução vai ficando para trás e termina cerca de 5 segundos depois da pessoa. As vozes fixas começam cerca de 1,5 segundo mais tarde do que a voz que imita quem fala.</p>
+  <p class="nota">Medido no navegador em 23/12/2026, com o Gemini 4 ao vivo, em quatro falas de 12 segundos em inglês: a voz começou entre 2,3 e 2,6 segundos depois e terminou entre 4,5 e 5,8. As vozes fixas foram medidas uma vez cada.</p>
 </section>
 
 <section>
@@ -71,7 +72,7 @@
   <ul>
     <li><b>Chave do Gemini sem cobrança ativada.</b> O Google libera este modelo de graça, com limite de uso. Em troca, aproveita o áudio para melhorar os produtos dele e pode mostrar trechos a revisores: não use com conversa sigilosa.</li>
     <li><b>Google Tradutor no celular.</b> Traduz a conversa ao vivo no fone de ouvido, de graça, ouvindo pelo microfone. Serve bem para uma vez ou outra; o Dublador pega o som limpo direto da guia.</li>
-    <li><b>Tudo no próprio computador.</b> Testamos com Whisper e a voz do Windows: a primeira voz sai em 2 segundos, mas a tradução erra mais, a voz é robótica, o fim da fala chega 4 segundos mais tarde do que com o Google e é preciso uma placa NVIDIA. Por isso não entrou no programa.</li>
+    <li><b>Tudo no próprio computador.</b> Testamos com Whisper e a voz do Windows: a primeira voz sai em 2 segundos, mas a tradução erra mais, a voz é robótica, o fim da fala chega cerca de 5 segundos mais tarde do que com o Google e é preciso uma placa NVIDIA. Por isso não entrou no programa.</li>
   </ul>
 </section>
 

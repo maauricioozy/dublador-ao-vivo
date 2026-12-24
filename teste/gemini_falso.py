@@ -1,8 +1,8 @@
 """Serviço de tradução de mentira: testa e demonstra o Dublador sem internet e sem gasto.
 
 Fala o mesmo protocolo do Gemini Live (credencial temporária, WebSocket, mensagens) e repete uma sessão real, gravada com
-o gemini-3.5-live-translate-preview: a mesma voz em português, com os mesmos intervalos entre os pacotes. Os horários do
-texto são aproximados. O dicionário `cenario` provoca falhas de propósito.
+o gemini-4-live-translate em 23/12/2026: a mesma voz e o mesmo texto, cada pedaço no instante em que chegou. O dicionário
+`cenario` provoca falhas de propósito.
 """
 import array
 import base64
@@ -26,12 +26,12 @@ CHAVE = 'chave-ficticia-de-teste-0123456789'
 PACOTE = 6000                       # amostras por pacote, um quarto de segundo de som
 
 # Instantes em segundos depois do começo da fala.
-ORIGINAL = [(3.4, 'Good morning, everyone. '), (4.6, 'Today we are launching '), (5.6, 'a new model for developers. '),
-            (7.6, 'It is faster, '), (8.4, 'cheaper, '), (9.4, 'and much better '), (10.2, 'at writing code. '),
-            (11.8, "We can't wait "), (12.8, 'to see what you build '), (13.6, 'with it. ')]
-TRADUCAO = [(4.5, 'Bom dia a todos. '), (6.3, 'Hoje estamos lançando '), (7.4, 'um novo modelo '), (8.4, 'para desenvolvedores. '),
-            (9.9, 'Ele é mais rápido, '), (11.4, 'mais barato '), (12.6, 'e muito melhor em escrever código. '),
-            (15.1, 'Mal podemos esperar '), (16.2, 'para ver o que vocês '), (17.2, 'vão construir com ele. ')]
+ORIGINAL = [(1.3, 'Good morning,'), (2.4, ' everyone.'), (3.4, ' Today we are'), (4.4, ' launching a new model for'), (5.3, ' developers.'),
+            (6.4, ' It is'), (7.4, ' faster,'), (8.4, ' cheaper, and'), (9.4, ' much better at writing'), (10.4, ' code.'),
+            (11.4, " We can't wait to see"), (12.4, ' what you build with it.')]
+TRADUCAO = [(1.5, 'Bom dia a'), (2.8, ' todos.'), (3.7, ' Hoje estamos'), (4.8, ' lançando um novo'), (5.7, ' modelo para desenvolvedores.'),
+            (6.7, ' É'), (7.8, ' mais rápido,'), (8.7, ' mais barato'), (9.7, ' e muito melhor'), (10.8, ' em escrever código.'),
+            (11.7, ' Mal podemos'), (12.7, ' esperar para ver o que'), (13.8, ' vocês vão construir com ele.')]
 
 with wave.open(str(AQUI / 'portugues.wav')) as _w:
     _pcm = _w.readframes(_w.getnframes())

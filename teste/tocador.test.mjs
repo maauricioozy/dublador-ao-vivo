@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TAXA, comoChegou, falaContinua, lerWav, sorteio, tocar, trechos } from './bancada.mjs';
+import { TAXA, comoChegou, falaContinua, lerWav, sessaoReal, sorteio, tocar, trechos } from './bancada.mjs';
 
 const VOZ = lerWav('portugues.wav');
 const CHEGADAS = JSON.parse(readFileSync(new URL('chegadas.json', import.meta.url), 'utf8'));
@@ -12,10 +12,20 @@ const contar = (r) => `primeira voz ${r.primeira?.toFixed(2)} s, última ${r.ult
 test('rede medida: a primeira voz sai logo depois de chegar e nada se perde', (t) => {
   const r = passou();
   t.diagnostic(contar(r));
-  assert.ok(r.primeira < 4.45, `a primeira voz saiu em ${r.primeira.toFixed(2)} s`);
-  assert.ok(r.ultima < 18.1);
+  assert.ok(r.primeira < 1.75, `a primeira voz saiu em ${r.primeira.toFixed(2)} s`);
+  assert.ok(r.ultima < 16);
   assert.equal(r.cortes, 0);
   assert.equal(r.pulados, 0);
+});
+
+test('12 sessões reais: a voz quase nunca corta', (t) => {
+  const sessoes = JSON.parse(readFileSync(new URL('sessoes-reais.json', import.meta.url), 'utf8')), r = Object.values(sessoes).map((s) => tocar(sessaoReal(s)));
+  const soma = (f) => r.reduce((n, x) => n + f(x), 0);
+  t.diagnostic(`cortes ${soma((x) => x.cortes)}, folga média ${(soma((x) => x.folga) / r.length).toFixed(2)} s`);
+  assert.equal(r.length, 12);
+  assert.ok(soma((x) => x.cortes) <= 3);
+  assert.equal(soma((x) => x.pulados), 0);
+  assert.ok(soma((x) => x.folga) / r.length < 0.4);
 });
 
 test('rede que oscila até 200 ms: no máximo um corte e nenhuma fala perdida', (t) => {
@@ -26,11 +36,11 @@ test('rede que oscila até 200 ms: no máximo um corte e nenhuma fala perdida', 
 });
 
 test('travada de 3 s: a fala inteira toca e o atraso é recuperado', (t) => {
-  const r = passou((ms, i) => i >= 20 && i < 32 ? 11500 : ms);
+  const r = passou((ms, i) => i >= 20 && i < 32 ? 9250 : ms);
   t.diagnostic(contar(r));
   assert.ok(r.cortes <= 1);
   assert.equal(r.pulados, 0);
-  assert.ok(r.ultima < 19);
+  assert.ok(r.ultima < 17);
 });
 
 test('soluço de 250 ms a cada 50 s, por 5 minutos: a espera aprende e os cortes param', (t) => {

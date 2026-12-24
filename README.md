@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-Ouça em português o que está tocando em uma guia do Chrome ou do Edge. É para quem quer acompanhar uma aula, uma palestra ou uma transmissão em outro idioma enquanto ela acontece, com a voz cerca de quatro segundos atrás de quem fala.
+Ouça em português o que está tocando em uma guia do Chrome ou do Edge. É para quem quer acompanhar uma aula, uma palestra ou uma transmissão em outro idioma enquanto ela acontece, com a voz de 2 a 6 segundos atrás de quem fala.
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-0f7b6c?style=flat-square" alt="Licença MIT"></a>
@@ -17,12 +17,12 @@ Ouça em português o que está tocando em uma guia do Chrome ou do Edge. É par
 **[Baixar](https://github.com/maauricioozy/dublador-ao-vivo/releases/latest/download/dublador-ao-vivo.zip)** · **[Instalar](#instalar)** · **[Como usar](#como-usar)** · **[English](README.en.md)**
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Um vídeo em inglês começa a tocar. Quatro segundos depois, a voz em português entra, e o texto aparece nos dois idiomas.">
+  <img src="docs/demo.gif" alt="Um vídeo em inglês começa a tocar. Dois segundos depois, a voz em português entra, e o texto aparece nos dois idiomas.">
 </p>
 
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/maauricioozy/dublador-ao-vivo@main/docs/demo.mp4">Ouça a mesma demonstração, com som</a></p>
 
-<p align="center"><sub>A tela, a tradução e os tempos são do app, com uma sessão real do Gemini gravada e repetida. O vídeo em inglês e a moldura das guias foram feitos para a demonstração.</sub></p>
+<p align="center"><sub>A tela, a tradução e os tempos são do app, com uma sessão real do Gemini gravada e repetida. Ao vivo, a voz começou de 2,3 a 2,6 segundos depois da fala. O vídeo em inglês e a moldura das guias foram feitos para a demonstração.</sub></p>
 
 > **O app é grátis, a tradução não.** Ela usa a sua própria chave do Gemini, o serviço do Google que traduz, e custa cerca de US$ 2,21 por hora de fala. [Veja os valores](#mostra-o-gasto-e-para-no-limite).
 
@@ -68,7 +68,7 @@ A chave é o código que liga o app à sua conta do Google. Ela fica cifrada pel
 
 Uma página do app mostra de onde vem o atraso e compara cinco serviços de tradução por voz, com preço e fonte. O teste é do próprio Google.
 
-![Página de custo e atraso, com a divisão dos 4,4 segundos e a tabela dos cinco serviços.](docs/telas/custo.png)
+![Página de custo e atraso, com a divisão dos 2,4 segundos até a voz começar e a tabela dos cinco serviços.](docs/telas/custo.png)
 
 ## Instalar
 
@@ -120,19 +120,20 @@ A guia do Dublador precisa continuar aberta, mas pode ficar atrás das outras. S
 
 O que ele não faz:
 
-- Não elimina o atraso, que fica perto de 4 segundos. Quase todo ele é do serviço, que precisa ouvir um pedaço da frase antes de traduzir.
+- Não elimina o atraso. A voz começa cerca de 2 segundos depois da fala e, em fala corrida, termina de 4 a 6 segundos depois. Quase todo esse tempo é do serviço, que precisa ouvir um pedaço da frase antes de traduzir.
+- As vozes fixas, feminina e masculina, começam cerca de 1,5 segundo mais tarde do que a que imita quem fala.
+- Com duas pessoas conversando, a tradução acompanha as duas, mas a voz em português não muda de uma para a outra.
 - Só dubla para o português do Brasil.
 - Não separa música de fala. Música sem ninguém falando conta como som e é cobrada.
-- Em uma queda de internet, guarda 6 segundos de fala. O que passar disso se perde.
-- O gasto na tela é uma estimativa. A conta oficial é a do Google. Como segunda trava, defina um limite mensal em [Gastos no AI Studio](https://aistudio.google.com/spend).
+- Em uma queda de internet, guarda 6 segundos de fala. O que passar disso se perde, e o texto pode repetir um trecho na volta.
+- O gasto na tela é uma estimativa, que ficou 2% acima do consumo informado pelo Google em 13 sessões de teste. A conta oficial é a dele. Como segunda trava, defina um limite mensal em [Gastos no AI Studio](https://aistudio.google.com/spend).
 - Vídeo com proteção contra cópia pode vir sem som.
 - O Google pede 18 anos ou mais e uso profissional ou de negócio. Na União Europeia, na Suíça e no Reino Unido, exige a cobrança ativada.
 
 O que não foi testado:
 
-- O Gemini 4, que o app usa hoje, não foi testado com fala de verdade. O atraso informado aqui foi medido com uma sessão real do Gemini 3.5, a reserva do app, gravada e repetida.
-- As vozes fixas, feminina e masculina, não foram testadas com o serviço do Google.
-- Fala muito rápida, música por cima da voz e duas pessoas falando ao mesmo tempo não foram testadas.
+- Os testes com o serviço do Google usaram vozes sintéticas em inglês, em trechos de até 20 segundos. Fala espontânea, sotaque e gíria não foram testados.
+- Fala rápida, música baixa de fundo e duas pessoas se revezando foram testadas uma vez cada. Música alta e pessoas falando ao mesmo tempo, não.
 - O Google anuncia mais de 70 idiomas de entrada. Só o inglês foi testado.
 - Os testes usaram o Edge no Windows 11. O Chrome tem o mesmo motor, mas não foi testado, nem a janela em que você escolhe a guia. Windows 10, Mac e Linux também não.
 - Serviços de assinatura, chamadas de vídeo e chave sem cobrança ativada não foram testados.
@@ -174,7 +175,7 @@ Na janela de escolha, deixe marcado **Compartilhar também o áudio da guia**. C
 <details>
 <summary><b>Dá para diminuir o atraso?</b></summary>
 
-Quase nada. Dos 4,4 segundos medidos, 4,2 são do serviço, e o Dublador soma 0,2 para capturar, guardar uma folga contra soluços da internet e tocar. O link **Custo e atraso**, no pé da tela, mostra a conta.
+Quase nada. Dos 2,4 segundos até a voz começar, 2,2 são do serviço, e o Dublador soma 0,2 para capturar, guardar uma folga contra soluços da internet e tocar. O link **Custo e atraso**, no pé da tela, mostra a conta.
 </details>
 
 <details>

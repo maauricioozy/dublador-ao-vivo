@@ -48,6 +48,14 @@ export function comoChegou(som, chegadas, atraso = (ms) => ms) {
   return chegadas.map(([ms, n], i) => [atraso(ms, i), som.slice(lido, lido += n)]);
 }
 
+// Refaz uma sessão de `sessoes-reais.json`, que guarda só números: quantos ms cada pedaço de 250 ms atrasou e quantos quadros
+// de 10 ms de pausa e de fala se alternam. No lugar da voz vai um tom, porque o tocador só quer saber onde há som.
+export function sessaoReal({ atrasos, falas }) {
+  const voz = falas.flatMap((n, i) => new Array(n).fill(i % 2)), quadro = TAXA / 100;
+  return atrasos.map((tarde, i) => [i * 250 + tarde,
+    Float32Array.from({ length: TAXA / 4 }, (_, k) => voz[i * 25 + Math.floor(k / quadro)] ? 0.1 * Math.sin(k * Math.PI / 80) : 0)]);
+}
+
 // Fala sem fim no ritmo do serviço: um pedaço de 250 ms por vez, com o atraso extra que `atraso(i)` disser.
 export function falaContinua(som, minutos, atraso) {
   const n = TAXA / 4;

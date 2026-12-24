@@ -6,12 +6,16 @@
 //   1. não toca o silêncio que vem antes da voz e encurta as pausas quando está atrasado;
 //   2. acelera um pouco a fala, retirando períodos inteiros da onda, sem mudar o tom da voz;
 //   3. só depois de uma travada longa pula para a próxima pausa, e conta quanto de fala foi pulado.
+// Quando é a folga que falta, alonga um pouco a próxima pausa, em vez de deixar a fala cortar no meio de uma palavra.
 const TAXA = 24000;
 const QUADRO = TAXA / 100;            // 10 ms: unidade para decidir se há voz
 const LIMIAR_VOZ = 0.004;             // volume médio (RMS) acima do qual o quadro conta como voz
 const PREPARO = 4;                    // quadros guardados antes da voz, para não comer consoante fraca
 const PAUSA_MINIMA = 12;              // quadros de silêncio preservados em cada pausa (120 ms)
 const ESPERA_MIN = 0.05, ESPERA_INICIAL = 0.08, ESPERA_MAX = 0.6;
+const RESERVA = 0.25;                 // folga buscada depois que a voz começa, alongando as pausas
+const PAUSA_CERTA = 8, ALONGA_MAX = 25;     // quadros: com 80 ms de silêncio já é pausa, e ela cresce até 250 ms
+const RITMO = 20;                     // pedaços (5 s) que dizem em que hora a rede costuma entregar
 const FOLGA_LIVRE = 0.06;             // sobra tolerada antes de começar a acelerar
 const OSCILACAO_MAX = 0.35;           // atraso maior que isso é travada da rede, não oscilação normal
 const CALMA_MIN = 20, CALMA_MAX = 300;      // segundos de rede boa antes de diminuir a espera
@@ -35,8 +39,8 @@ class Tocador extends AudioWorkletProcessor {
     this.silencioCortado = 0;
     this.acelerado = 0;
     this.quadros = 0;
-    this.chegouEm = 0;
-    this.duracao = 0;
+    this.recebido = 0;
+    this.ritmo = [];
     this.zerar();
     this.port.onmessage = (ev) => this.mensagem(ev.data);
   }
@@ -50,6 +54,7 @@ class Tocador extends AudioWorkletProcessor {
     this.velocidade = 1;
     this.estavelDesde = 0;
     this.subir = 0;
+    this.alongado = 0;
     this.ultimaVoz = null;
   }
 
@@ -60,9 +65,12 @@ class Tocador extends AudioWorkletProcessor {
 
   disponivel() { return this.escrever - this.ler; }
 
-  // Segundos de som que ainda vão sobrar quando o próximo pedaço chegar, se ele vier no ritmo do último.
+  // Folga que se procura manter enquanto a voz toca.
+  alvo() { return Math.max(this.espera, RESERVA); }
+
+  // Segundos de som que ainda vão sobrar quando o próximo pedaço chegar, se ele vier na hora de costume.
   sobra() {
-    const falta = Math.max(0, this.duracao - (currentFrame - this.chegouEm));
+    const falta = Math.max(0, Math.min(...this.ritmo) + this.recebido - currentFrame);
     return (this.disponivel() - falta) / TAXA;
   }
 
@@ -70,13 +78,16 @@ class Tocador extends AudioWorkletProcessor {
     const n = amostras.length, tam = this.buf.length;
     if (!n || n > tam) return;
     // A espera acompanha a oscilação medida da rede: sobe na hora e desce devagar.
-    const tarde = (currentFrame - this.chegouEm - this.duracao) / TAXA;
-    if (this.duracao && tarde < OSCILACAO_MAX && tarde + 0.03 > this.espera) {
+    // `ritmo` guarda, para cada pedaço, a hora em que o fluxo teria começado: a menor é a da entrega mais pontual.
+    const comeco = currentFrame - this.recebido, tarde = this.ritmo.length ? (comeco - Math.min(...this.ritmo)) / TAXA : 0;
+    if (tarde > OSCILACAO_MAX) this.ritmo = [];
+    else if (tarde + 0.03 > this.espera) {
       this.espera = tarde + 0.03;
       this.estavelDesde = currentFrame;
     }
-    this.chegouEm = currentFrame;
-    this.duracao = n;
+    this.ritmo.push(comeco);
+    if (this.ritmo.length > RITMO) this.ritmo.shift();
+    this.recebido += n;
     if (this.disponivel() + n > tam) this.pularPara(this.escrever + n - tam);
     for (let i = 0; i < n; i++) this.buf[(this.escrever + i) % tam] = amostras[i];
     this.escrever += n;
@@ -155,10 +166,17 @@ class Tocador extends AudioWorkletProcessor {
       this.estavelDesde = currentFrame;
       this.subir = RAMPA;
     }
-    // Pausa: preserva o começo dela e, se houver atraso, pula o restante.
+    // Pausa: preserva o começo dela e, se houver atraso, pula o restante. Se falta folga, alonga a pausa para ganhar.
     while (this.disponivel() >= QUADRO && !this.temVoz(this.ler)) {
+      if (this.silencioSeguido >= PAUSA_CERTA && this.alongado < ALONGA_MAX && this.sobra() < this.alvo() - 0.01) {
+        for (let i = 0; i < QUADRO; i++) s[i] = this.alongado ? 0 : b[(this.ler + i) % tam] * (1 - i / QUADRO);
+        this.alongado++;
+        this.subir = RAMPA;
+        this.saidaN = QUADRO;
+        return true;
+      }
       this.silencioSeguido++;
-      if (this.silencioSeguido <= PAUSA_MINIMA || this.sobra() <= this.espera) {
+      if (this.silencioSeguido <= PAUSA_MINIMA || this.sobra() <= this.alvo()) {
         this.copiar();
         return true;
       }
@@ -166,9 +184,9 @@ class Tocador extends AudioWorkletProcessor {
       this.silencioCortado += QUADRO;
     }
     if (this.disponivel() < QUADRO) return this.esgotar();
-    this.silencioSeguido = 0;
+    this.silencioSeguido = this.alongado = 0;
     // Fala contínua com atraso: acelera aos poucos, até o limite.
-    const excesso = this.sobra() - this.espera - FOLGA_LIVRE;
+    const excesso = this.sobra() - this.alvo() - FOLGA_LIVRE;
     this.velocidade = excesso > 0 ? Math.min(VELOCIDADE_MAX, 1 + excesso * 0.2) : 1;
     this.divida = this.velocidade === 1 ? 0 : this.divida + QUADRO * (this.velocidade - 1);
     if (this.divida >= PERIODO_MIN && this.disponivel() >= PERIODO_MAX + JANELA + QUADRO) {

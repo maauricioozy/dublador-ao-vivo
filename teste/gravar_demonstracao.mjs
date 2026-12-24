@@ -17,8 +17,8 @@ const PASTA = resolve(pedidos.find((p) => !partes.includes(p)) || 'docs'), quero
 const LARGURA = 960, ALTURA = 540, GUIAS = 40, FAIXA = 56;      // medidas da montagem, em pixels
 const ORIGINAL = 20;                                            // volume do som original no vídeo, em %
 const ESCOLHA = 800;                                            // tempo para escolher a guia, em ms
-const FRASES = [[0, 'Bom dia a todos.'], [1.82, 'Hoje estamos lançando um novo modelo para desenvolvedores.'],   // segundos desde a primeira voz
-  [5.4, 'Ele é mais rápido, mais barato e muito melhor em escrever código.'], [10.61, 'Mal podemos esperar para ver o que vocês vão construir com ele.']];
+const FRASES = [[0, 'Bom dia a todos.'], [3.41, 'Hoje estamos lançando um novo modelo para desenvolvedores.'],   // segundos desde a primeira voz
+  [7.09, 'É mais rápido, mais barato e muito melhor em escrever código.'], [11.58, 'Mal podemos esperar para ver o que vocês vão construir com ele.']];
 
 mkdirSync(join(PASTA, 'telas'), { recursive: true });
 if (quero('gif')) await gravar();
@@ -95,7 +95,7 @@ async function gravar() {
   await dormir(200);
   marcar('play');
   await clicar(m.video, play);
-  await dormir(19300);
+  await dormir(17300);
   marcar('fimDoVideo');
 
   // Cena 3: de volta ao Dublador, nas medidas e no texto.
@@ -152,7 +152,7 @@ async function montarFilmes({ quadros, marcas, botao, play, som, ingles }) {
     // Som do vídeo: o português como saiu do app e, por baixo, o inglês no volume que a tela mostra.
     writeFileSync(join(pasta, 'pt.pcm'), Buffer.from(som.dados, 'base64'));
     const voz = envelope(Buffer.from(som.dados, 'base64')), primeira = som.inicio + voz.findIndex((v) => v > 0.05) * 40;
-    const cena = { quadros, marcas, botao, play, ingles, primeira, voz, vozInicio: som.inicio };
+    const cena = { quadros, marcas, botao, play, primeira, voz, vozInicio: som.inicio };
     await Promise.all([[join(pasta, 'g'), curto, 12.5], [join(pasta, 'v'), longo, 25]].map(async (filme) => {
       const estudio = await abrirEstudio();
       await estudio.filme(...filme, cena);
@@ -221,7 +221,7 @@ async function abrirEstudio() {
   await pagina.cdp('Page.setDocumentContent', { frameId: frameTree.frame.id, html });
   await pagina.rodar(async () => { await document.fonts.load('550 14px Hanken'); await document.fonts.ready; });
 
-  async function filme(pasta, trechos, porSegundo, { quadros, marcas, botao, play, ingles, primeira, voz, vozInicio }) {
+  async function filme(pasta, trechos, porSegundo, { quadros, marcas, botao, play, primeira, voz, vozInicio }) {
     mkdirSync(pasta);
     const total = trechos.reduce((n, [, a, b]) => n + b - a, 0), n = Math.floor(total / 1000 * porSegundo), dissolver = porSegundo < 20 ? 5 : 0;
     const guia = [250, 24], noQuadro = ([x, y]) => [x, y + GUIAS];
@@ -241,7 +241,7 @@ async function abrirEstudio() {
       const clique = rota.find((r) => r[3] && t >= r[3] && t < r[3] + 260), fala = FRASES.findLast(([s]) => primeira + s * 1000 <= t);
       const faixa = trecho === 0 ? [t < marcas.comeca ? 'Clique em Começar a dublar' : 'Escolha a guia do vídeo']
         : trecho === 2 ? ['O atraso e o gasto ficam na tela']
-          : fala ? [fala[1], voz[Math.floor((t - vozInicio) / 40)] || 0] : [t < ingles + 1200 ? 'O vídeo fala inglês' : 'A voz em português vem cerca de 4 segundos depois'];
+          : fala ? [fala[1], voz[Math.floor((t - vozInicio) / 40)] || 0] : ['O vídeo fala inglês'];
       const novo = k !== atual ? quadros[k].png : null;
       atual = k;
       await pagina.rodar(async (nome, png, x, y, toque, [texto, forca]) => {

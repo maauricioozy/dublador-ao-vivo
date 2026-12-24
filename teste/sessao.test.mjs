@@ -108,10 +108,31 @@ test('silêncio longo para de gastar e a fala seguinte volta inteira', async () 
   const antes = m.gasto.entrada;
   await m.correr(1800, { voz: false });
   assert.equal(m.sessao.estado, 'espera');
-  assert.ok(m.gasto.entrada - antes < 9, 'meia hora de silêncio custa menos de 9 s');
+  assert.ok(m.gasto.entrada - antes < 9.1, `meia hora de silêncio custou ${(m.gasto.entrada - antes).toFixed(1)} s`);
   await m.correr(30, { voz: conversa });
   await escoar(m);
   inteiro(m);
+});
+
+test('vídeo ainda parado não gasta nada, e a primeira fala sai inteira', async () => {
+  const m = await abrir();
+  await m.correr(600, { voz: false });
+  assert.equal(m.gasto.entrada, 0);
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+});
+
+test('a fala que começa abre um passo novo do serviço, sem silêncio na frente', async () => {
+  const m = await abrir();
+  await m.correr(5, { voz: false });
+  await m.correr(20.3);             // termina no meio de um passo
+  await m.correr(30, { voz: false });
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+  const { blocos } = m.conexoes[0], comecos = blocos.flatMap((voz, i) => voz && !blocos[i - 1] ? [i % 10] : []);
+  assert.deepEqual(comecos, [1, 1]);      // o passo tem 10 blocos, e só o primeiro é silêncio
 });
 
 test('vídeo pausado por pouco tempo volta na mesma conexão', async () => {

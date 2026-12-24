@@ -50,7 +50,7 @@ export class Mundo {
   depois(ms, f) { this.agenda.push({ em: this.agora + ms, f }); }
 
   abrir(url) {
-    const m = this, ws = { url, readyState: 0, bufferedAmount: 0, recebeu: [], fala: [], abriuEm: m.agora, ultimoSom: m.agora,
+    const m = this, ws = { url, readyState: 0, bufferedAmount: 0, blocos: [], abriuEm: m.agora, ultimoSom: m.agora,
       send(texto) { if (ws.readyState !== PRONTO) throw new Error('fechado'); m.servir(ws, JSON.parse(texto)); },
       close() { ws.readyState = FECHADO; ws.fechouEm = m.agora; } };
     m.conexoes.push(ws);
@@ -90,6 +90,7 @@ export class Mundo {
     if (!this.rede) return;       // o som se perde no caminho
     ws.fimDoSom = 0;
     ws.ultimoSom = this.agora;
+    ws.blocos.push(/[^A=]/.test(audio.data));       // tem voz?
     this.depois(this.demora, () => {
       this.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: audio.data } }] } } });
     });

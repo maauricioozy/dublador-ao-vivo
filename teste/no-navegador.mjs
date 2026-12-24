@@ -22,14 +22,14 @@ describe('Dublador no navegador', { concurrency: JUNTOS }, () => {
   caso('atraso: a tela mostra o mesmo que um medidor independente', {}, async (m, t) => {
     await m.comecar();
     await m.tocar();
-    await dormir(20500);
+    await dormir(18500);
     const { video, dublagem } = await m.sons(), p = await m.painel();
     const real = segundos(video.find((s) => s[0] === 'inicio')[1], dublagem.find((s) => s[0] === 'inicio')[1]);
     t.diagnostic(`fala até a voz: ${real.toFixed(2)} s; na tela: ${p.atraso} s; cortes: ${p.cortes}`);
-    assert.ok(real > 4 && real < 4.75);
+    assert.ok(real > 1.6 && real < 2.3);
     assert.ok(Math.abs(p.atraso - real) < 0.25);
     assert.ok(p.cortes <= 1);
-    assert.match(p.traducao, /^Bom dia a todos\. .*construir com ele\. $/);
+    assert.match(p.traducao, /^Bom dia a todos\. .*construir com ele\.$/);
     assert.deepEqual(m.tela.erros, []);
   });
 
@@ -39,11 +39,11 @@ describe('Dublador no navegador', { concurrency: JUNTOS }, () => {
     await dormir(300);
     assert.equal(await m.tela.rodar(() => document.visibilityState), 'hidden');
     await m.tocar();
-    await dormir(20500);
+    await dormir(18500);
     const { video, dublagem } = await m.sons(), p = await m.painel();
     const real = segundos(video.find((s) => s[0] === 'inicio')[1], dublagem.find((s) => s[0] === 'inicio')[1]);
     t.diagnostic(`fala até a voz: ${real.toFixed(2)} s; cortes: ${p.cortes}`);
-    assert.ok(real > 4 && real < 4.75);
+    assert.ok(real > 1.6 && real < 2.3);
     assert.ok(p.cortes <= 1);
   });
 
