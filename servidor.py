@@ -24,7 +24,7 @@ from pathlib import Path
 
 import chave
 
-VERSAO = '3.0.1'
+VERSAO = '3.1.0'
 PORTA = int(os.environ.get('DUBLADOR_PORTA', '8791'))
 WEB = Path(__file__).resolve().parent / 'web'
 SEM_CUSTO = os.environ.get('DUBLADOR_SEM_CUSTO') == '1'   # prévia: a página abre, mas nada é pedido ao Google

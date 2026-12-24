@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-## 3.0.1 (23/12/2026)
+## 3.1.0 (23/12/2026)
 
 Ajustes feitos depois de medir o app ao vivo com o Gemini 4.
 
