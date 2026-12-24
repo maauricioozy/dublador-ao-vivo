@@ -22,7 +22,7 @@ Hear in Portuguese whatever is playing in a Chrome or Edge tab. It is for people
 
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/maauricioozy/dublador-ao-vivo@main/docs/demo.mp4">Listen to the same demo, with sound</a></p>
 
-<p align="center"><sub>The screen, the translation and the timing come from the app, with a real Gemini session recorded and played back. Live, the voice started 2.3 to 2.6 seconds after the speech. The English video and the frame with the tabs were made for the demo.</sub></p>
+<p align="center"><sub>The screen, the translation and the timing come from the app, with a real Gemini session recorded and played back. Live, the voice started 1.8 to 2.6 seconds after the speech. The English video and the frame with the tabs were made for the demo.</sub></p>
 
 > [!IMPORTANT]
 > The app is free, the translation is not. It runs on your own key for Gemini, the Google service that translates, and costs about US$ 2.21 per hour of speech. [See the numbers](#shows-the-cost-and-stops-at-the-limit).
@@ -210,6 +210,8 @@ docs/                the images on this page and the third-party licenses
 ```
 
 The sound goes from the browser straight to Google, in 100 ms blocks, with a single-use credential issued by the local server. Google limits each connection to one hour, so the app opens the next one ahead of time and switches during a pause in the speech.
+
+The service translates in 1-second steps, counted from the start of the connection, and only begins a step when the next bit of sound arrives. That explains two choices in `web/sessao.js`. Speech that follows a silence goes to a fresh connection that was already open, so the voice comes out sooner. A connection that has finished listening keeps receiving silence until it stops talking, so the end of the sentence is not lost.
 
 ### Run from source
 

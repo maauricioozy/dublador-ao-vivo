@@ -44,6 +44,22 @@ test('fala sem nenhuma pausa também troca de conexão sem perda', async () => {
   assert.ok(m.eventos.some((e) => e.tipo === 'troca'));
 });
 
+test('na troca, a frase antiga sai inteira, mesmo com uma pausa longa no meio da voz', async () => {
+  const m = await abrir({ aviso: 60000, vida: 110000, demora: 6000 });
+  await m.correr(300, { voz: (s) => s % 2.3 < 1 });       // pausas de 1,3 s, como as medidas na voz do serviço
+  await escoar(m, 12);
+  inteiro(m);
+  assert.ok(m.eventos.filter((e) => e.tipo === 'troca').length >= 4);
+});
+
+test('a conexão antiga recebe silêncio só até calar, e fecha', async () => {
+  const m = await abrir({ aviso: 60000, vida: 110000, demora: 3000 });
+  await m.correr(75, { voz: conversa });
+  const { blocos, readyState } = m.conexoes[0], mudos = blocos.length - blocos.lastIndexOf(true) - 1;
+  assert.equal(readyState, 3);
+  assert.ok(mudos > 40 && mudos < 60, `recebeu ${mudos / 10} s de silêncio`);
+});
+
 test('credencial perto de vencer é trocada antes', async () => {
   const m = await abrir({ validade: 120000 });
   await m.correr(400, { voz: conversa });
@@ -123,36 +139,102 @@ test('vídeo ainda parado não gasta nada, e a primeira fala sai inteira', async
   inteiro(m);
 });
 
-test('a fala que começa abre um passo novo do serviço, sem silêncio na frente', async () => {
+test('fala depois de um silêncio estreia uma conexão que já estava aberta, sem silêncio na frente', async () => {
   const m = await abrir();
   await m.correr(5, { voz: false });
-  await m.correr(20.3);             // termina no meio de um passo
+  await m.correr(20);
   await m.correr(30, { voz: false });
+  const volta = m.agora;
   await m.correr(20);
   await escoar(m);
   inteiro(m);
-  const { blocos } = m.conexoes[0], comecos = blocos.flatMap((voz, i) => voz && !blocos[i - 1] ? [i % 10] : []);
-  assert.deepEqual(comecos, [1, 1]);      // o passo tem 10 blocos, e só o primeiro é silêncio
+  assert.equal(m.conexoes.length, 2);
+  assert.ok(m.conexoes[1].valendo < volta);
+  assert.deepEqual(m.conexoes.map((c) => c.blocos.indexOf(true)), [1, 1]);      // um bloco de silêncio, e a voz
+  assert.deepEqual(m.nomes(), ['conectando', 'dublando', 'espera', 'dublando']);
 });
 
-test('vídeo pausado por pouco tempo volta na mesma conexão', async () => {
+test('pausa de cinco minutos: a conexão à espera é renovada, e a volta não precisa abrir outra', async () => {
   const m = await abrir();
-  await m.correr(20, { voz: conversa });
-  await m.correr(40, { voz: false });
-  await m.correr(20, { voz: conversa });
+  await m.correr(20);
+  await m.correr(300, { voz: false });
+  const volta = m.agora, parada = m.conexoes.at(-1);
+  assert.equal(parada.readyState, 1);
+  assert.ok(volta - parada.valendo < 100000);
+  await m.correr(20);
   await escoar(m);
   inteiro(m);
-  assert.equal(m.conexoes.length, 1);
+  assert.equal(m.conexoes.at(-1), parada);
+  assert.deepEqual(m.nomes(), ['conectando', 'dublando', 'espera', 'dublando']);
 });
 
-test('serviço que continua mandando silêncio depois da pausa é desligado para não gastar', async () => {
+test('depois de dez minutos de silêncio, nenhuma conexão fica aberta', async () => {
+  const m = await abrir();
+  await m.correr(20);
+  await m.correr(800, { voz: false });
+  const feitas = m.conexoes.length;
+  assert.ok(feitas <= 8, `abriu ${feitas} conexões`);
+  await m.correr(3600, { voz: false });
+  assert.equal(m.conexoes.length, feitas);
+  assert.ok(m.conexoes.every((c) => c.readyState === 3));
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+});
+
+test('fala que volta antes de a conexão nova ficar pronta não se perde', async () => {
+  const m = await abrir();
+  await m.correr(20);
+  await m.correr(8.1, { voz: false });
+  assert.notEqual(m.sessao.atual.fase, 'pronta');
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+});
+
+test('na pausa, a conexão que já disse tudo fecha na hora, para não cobrar silêncio', async () => {
   const m = await abrir();
   await m.correr(20, { voz: conversa });
   await m.correr(9, { voz: false });
-  const ws = m.conexoes[0];
-  for (let i = 0; i < 150; i++) { m.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(4800).toString('base64') } }] } } }); await m.tique({ voz: false }); }
-  assert.equal(ws.readyState, 3);
   assert.equal(m.sessao.estado, 'espera');
+  assert.equal(m.conexoes[0].readyState, 3);
+});
+
+test('tradução atrasada termina depois que a pausa começa', async () => {
+  const m = await abrir({ demora: 9000 });
+  await m.correr(20);
+  await m.correr(30, { voz: false });
+  inteiro(m);
+  assert.equal(m.sessao.estado, 'espera');
+  assert.equal(m.conexoes[0].readyState, 3);
+});
+
+test('rede que cai durante a pausa não conta como queda, e a fala volta inteira', async () => {
+  const m = await abrir();
+  await m.correr(20);
+  await m.correr(15, { voz: false });
+  m.rede = false;
+  await m.correr(20, { voz: false });
+  m.rede = true;
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+  assert.deepEqual(m.eventos, []);
+});
+
+test('voz trocada durante a pausa já vale para a primeira fala', async () => {
+  const m = await abrir();
+  await m.correr(20);
+  await m.correr(15, { voz: false });
+  const parada = m.conexoes.at(-1);
+  m.sessao.renovar();
+  await m.correr(5, { voz: false });
+  await m.correr(20);
+  await escoar(m);
+  inteiro(m);
+  assert.equal(parada.readyState, 3);
+  assert.equal(parada.blocos.length, 0);
+  assert.equal(m.conexoes.length, 3);
 });
 
 test('música baixa e ruído de fundo não contam como silêncio', async () => {

@@ -3,9 +3,12 @@
 //
 // Cada bloco de som enviado leva um número. O serviço devolve a "tradução" com o mesmo número, então o teste sabe
 // exatamente o que foi ouvido, o que se perdeu, o que repetiu e o que saiu fora de ordem.
+//
+// Como o serviço de verdade, medido em 24/12/2026, ele trata o som em passos de 1 s e só traduz um passo quando chega o som
+// seguinte. O passo que estava aberto quando o envio parou se perde.
 import { Sessao } from '../web/sessao.js';
 
-const PRONTO = 1, FECHADO = 3;
+const PRONTO = 1, FECHADO = 3, PASSO = 10;     // blocos de 100 ms em cada passo
 
 export class Mundo {
   constructor({ demora = 2000, credencial, limites, vida = 60 * 60000, aviso = 57 * 60000, validade = 62 * 60000 } = {}) {
@@ -50,7 +53,7 @@ export class Mundo {
   depois(ms, f) { this.agenda.push({ em: this.agora + ms, f }); }
 
   abrir(url) {
-    const m = this, ws = { url, readyState: 0, bufferedAmount: 0, blocos: [], abriuEm: m.agora, ultimoSom: m.agora,
+    const m = this, ws = { url, readyState: 0, bufferedAmount: 0, blocos: [], passo: [], abriuEm: m.agora, ultimoSom: m.agora,
       send(texto) { if (ws.readyState !== PRONTO) throw new Error('fechado'); m.servir(ws, JSON.parse(texto)); },
       close() { ws.readyState = FECHADO; ws.fechouEm = m.agora; } };
     m.conexoes.push(ws);
@@ -81,19 +84,15 @@ export class Mundo {
       if (this.recusar > 0 || (this.recusarVoz && msg.setup.generationConfig?.speechConfig)) { this.recusar--; return this.depois(60, () => this.derrubar(ws, 1007, 'invalid setup')); }
       return this.depois(120, () => { ws.valendo = this.agora; this.dizer(ws, { setupComplete: {} }); });
     }
-    if (msg.realtimeInput?.audioStreamEnd) {
-      ws.fimDoSom = this.agora;
-      return;
-    }
     const audio = msg.realtimeInput?.audio;
     if (!audio) return;
     if (!this.rede) return;       // o som se perde no caminho
-    ws.fimDoSom = 0;
     ws.ultimoSom = this.agora;
     ws.blocos.push(/[^A=]/.test(audio.data));       // tem voz?
-    this.depois(this.demora, () => {
-      this.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: audio.data } }] } } });
-    });
+    if (ws.passo.length === PASSO) for (const { data, em } of ws.passo.splice(0)) {
+      this.depois(em + this.demora - this.agora, () => this.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data } }] } } }));
+    }
+    ws.passo.push({ data: audio.data, em: this.agora });
   }
 
   // Só espera as promessas quando a sessão está mesmo esperando uma credencial.

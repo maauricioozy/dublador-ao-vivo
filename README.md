@@ -22,7 +22,7 @@ Ouça em português o que está tocando em uma guia do Chrome ou do Edge. É par
 
 <p align="center"><a href="https://cdn.jsdelivr.net/gh/maauricioozy/dublador-ao-vivo@main/docs/demo.mp4">Ouça a mesma demonstração, com som</a></p>
 
-<p align="center"><sub>A tela, a tradução e os tempos são do app, com uma sessão real do Gemini gravada e repetida. Ao vivo, a voz começou de 2,3 a 2,6 segundos depois da fala. O vídeo em inglês e a moldura das guias foram feitos para a demonstração.</sub></p>
+<p align="center"><sub>A tela, a tradução e os tempos são do app, com uma sessão real do Gemini gravada e repetida. Ao vivo, a voz começou de 1,8 a 2,6 segundos depois da fala. O vídeo em inglês e a moldura das guias foram feitos para a demonstração.</sub></p>
 
 > **O app é grátis, a tradução não.** Ela usa a sua própria chave do Gemini, o serviço do Google que traduz, e custa cerca de US$ 2,21 por hora de fala. [Veja os valores](#mostra-o-gasto-e-para-no-limite).
 
@@ -205,6 +205,8 @@ docs/                as imagens desta página e as licenças de terceiros
 ```
 
 O som vai do navegador direto para o Google, em blocos de 100 ms, com uma credencial de uso único que o servidor local emite. O Google limita cada conexão a uma hora, então o app abre a seguinte antes e faz a troca em uma pausa da fala.
+
+O serviço traduz em passos de 1 segundo, contados do começo da conexão, e só começa um passo quando chega o som seguinte. Isso explica duas escolhas em `web/sessao.js`. A fala que vem depois de um silêncio estreia uma conexão que já estava aberta, e a voz sai antes. A conexão que terminou de ouvir continua recebendo silêncio até calar, e o fim da frase não se perde.
 
 ### Rodar do código
 

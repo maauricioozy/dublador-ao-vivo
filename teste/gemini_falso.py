@@ -3,6 +3,9 @@
 Fala o mesmo protocolo do Gemini Live (credencial temporária, WebSocket, mensagens) e repete uma sessão real, gravada com
 o gemini-4-live-translate em 23/12/2026: a mesma voz e o mesmo texto, cada pedaço no instante em que chegou. O dicionário
 `cenario` provoca falhas de propósito.
+
+No modo 'eco', o som volta em passos de 1 s, e um passo só volta quando chega o som seguinte. O serviço real traduz assim, e o
+passo que estava aberto quando o envio parou se perde.
 """
 import array
 import base64
@@ -24,6 +27,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 CHAVE = 'chave-ficticia-de-teste-0123456789'
 PACOTE = 6000                       # amostras por pacote, um quarto de segundo de som
+PASSO = 10                          # blocos de 100 ms que o serviço traduz de cada vez
 
 # Instantes em segundos depois do começo da fala.
 ORIGINAL = [(1.3, 'Good morning,'), (2.4, ' everyone.'), (3.4, ' Today we are'), (4.4, ' launching a new model for'), (5.3, ' developers.'),
@@ -63,6 +67,8 @@ class Conexao:
         self.saida, self.pronta, self.recebido = [], None, 0.0
         self.ultima_voz = -99.0
         self.livre = 0.0            # até quando já existe resposta agendada
+        self.passo = []             # som recebido no passo que ainda não fechou
+        self.falta = 0              # blocos com voz que ainda não voltaram, no modo 'eco'
         self.fluxo = False
         self.buffer = b''
 
@@ -103,8 +109,8 @@ class Conexao:
         self.soquete.close()
 
     # conversa
-    def agendar(self, quando, objeto):
-        self.saida.append((quando, objeto))
+    def agendar(self, quando, objeto, voz=False):
+        self.saida.append((quando, objeto, voz))
         self.saida.sort(key=lambda x: x[0])
 
     def som(self, pcm):
@@ -120,8 +126,13 @@ class Conexao:
             return
         self.fluxo = True
         if self.servico.cenario['modo'] == 'eco':
+            if len(self.passo) == PASSO:
+                for chegou, som, voz in self.passo:
+                    self.agendar(chegou + self.servico.cenario['atraso'], som, voz)
+                self.passo = []
             maior = [amostras[min(len(amostras) - 1, i * 2 // 3)] for i in range(len(amostras) * 3 // 2)]
-            self.agendar(agora + self.servico.cenario['atraso'], self.som(array.array('h', maior).tobytes()))
+            self.passo.append((agora, self.som(array.array('h', maior).tobytes()), volume > 0.004))
+            self.falta += volume > 0.004
             self.livre = agora + 99
             return
         if volume > 0.004:
@@ -151,12 +162,9 @@ class Conexao:
             self.servico.anotar('pronta', modelo=self.setup['model'], voz='speechConfig' in self.setup['generationConfig'])
             return True
         entrada = mensagem.get('realtimeInput', {})
-        if entrada.get('audioStreamEnd') is True:
-            self.fluxo = False
-            self.servico.anotar('fim_do_som')
-        elif entrada.get('audio', {}).get('mimeType') == 'audio/pcm;rate=16000':
+        if entrada.get('audio', {}).get('mimeType') == 'audio/pcm;rate=16000':
             self.ouvir(base64.b64decode(entrada['audio']['data']), agora)
-        else:
+        elif entrada.get('audioStreamEnd') is not True:     # este aviso o serviço aceita e ignora: continua mandando silêncio
             self.fechar(1007, 'Request contains an invalid argument.')
             return False
         return True
@@ -166,7 +174,9 @@ class Conexao:
         while True:
             agora, c = time.time(), self.servico.cenario
             while self.saida and self.saida[0][0] <= agora:
-                self.enviar(self.saida.pop(0)[1])
+                _, objeto, voz = self.saida.pop(0)
+                self.enviar(objeto)
+                self.falta -= voz
             if self.fluxo and not c['mudo'] and agora >= max(self.livre, ultimo + 0.25):
                 self.enviar(self.som(SILENCIO))     # o serviço real manda som o tempo todo, mesmo calado
                 ultimo = agora
@@ -286,7 +296,7 @@ class Tratador(BaseHTTPRequestHandler):
             pass
         finally:
             s.abertas -= 1
-            s.anotar('fechou')
+            s.anotar('fechou', falta=conexao.falta / 10)      # segundos de fala que ficaram sem resposta
 
 
 class Servico(ThreadingHTTPServer):

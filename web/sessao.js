@@ -6,8 +6,11 @@
 // Garantias:
 //   - queda de rede, resposta lenta e conexão muda viram nova tentativa, nunca fim da dublagem;
 //   - perto do limite de uma hora por conexão, a próxima abre antes de a atual fechar, e a fala antiga termina primeiro;
+//   - o serviço traduz em passos de 1 s e só começa um passo quando chega o som seguinte, então a conexão que termina de falar
+//     continua recebendo silêncio até calar: sem ele, o fim da frase se perderia;
 //   - aba em silêncio não gasta: a sessão espera e volta sozinha quando o som volta;
-//   - o serviço traduz em passos de 1 s, então a fala que começa abre um passo novo: silêncio na frente dela atrasaria a voz;
+//   - o serviço responde mais rápido no começo de uma conexão, então a fala que vem depois de um silêncio estreia uma, que já
+//     estava aberta;
 //   - depois de o computador dormir, o som velho é descartado e a conexão recomeça.
 
 export const LIMITES = Object.freeze({
@@ -17,9 +20,11 @@ export const LIMITES = Object.freeze({
   repetir: 3000,         // reenviado depois de uma queda: ainda estava sendo traduzido quando ela aconteceu
   suspensao: 5000,       // sem nenhum bloco por esse tempo: o computador dormiu
   silencio: 8000,        // silêncio total antes de parar de enviar
-  pausa: 100000,         // conexão mantida em pausa (o serviço fecha em 120 s)
+  pausa: 100000,         // conexão aberta à espera da fala: depois disso, abre outra (o serviço fecha em 120 s)
+  vigilia: 10 * 60000,   // silêncio em que vale a pena manter uma conexão à espera
   preparo: 100,          // silêncio mantido antes da fala que começa
   escoarMin: 4000, escoarMax: 9000,   // tempo para a última frase sair
+  calada: 1500,          // sem voz por esse tempo: terminou de falar (dentro da frase, as pausas medidas quase nunca chegam a isso)
   rotacao: 60000,        // antecedência da troca em relação ao vencimento
   idade: 55 * 60000,     // idade máxima de uma conexão
   mudo: 25000,           // conexão aberta que não responde
@@ -32,9 +37,8 @@ export const LIMITES = Object.freeze({
 export const FATAIS = new Set(['sem_chave', 'chave_recusada', 'limite_sessao', 'limite_mes', 'ocupado', 'assumida', 'sem_custo', 'recusado', 'servidor']);
 
 const BLOCO = 100;       // duração de cada bloco de som, em milissegundos
-const PASSO = 10;        // blocos em cada passo do serviço
 const VOLUME_MUDO = 0.0006, VOLUME_VOZ = 0.004;
-const SILENCIO = Object.freeze({ pcm: new ArrayBuffer(3200), volume: 0 });
+const SILENCIO = paraBase64(new ArrayBuffer(BLOCO * 32));
 
 export function paraBase64(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -137,54 +141,51 @@ export class Sessao {
     if (perdido) this.aoEvento({ tipo: 'perda', segundos: perdido });
   }
 
-  mandar(c, bloco) {
-    c.ws.send(JSON.stringify({ realtimeInput: { audio: { data: paraBase64(bloco.pcm), mimeType: 'audio/pcm;rate=16000' } } }));
-    c.enviados++;
-    this.recentes.push(bloco);
-    if (this.recentes.length * BLOCO > this.L.repetir) this.recentes.shift();
+  mandar(c, data) {
+    c.ws.send(JSON.stringify({ realtimeInput: { audio: { data, mimeType: 'audio/pcm;rate=16000' } } }));
     this.aoConsumo({ entrada: BLOCO / 1000 });
   }
 
-  // Uma conexão nova só começa a receber som quando a fala começa.
+  // Uma conexão nova só começa a receber som quando a fala começa: silêncio na frente atrasaria a voz.
   despejar(c) {
     if (!c.enviados) {
       const fala = this.fila.findIndex((b) => b.volume >= VOLUME_MUDO), mudos = fala < 0 ? this.fila.length : fala;
       this.fila.splice(0, Math.max(0, mudos - this.L.preparo / BLOCO));
       if (fala < 0) return;
     }
-    for (const b of this.fila.splice(0)) this.mandar(c, b);
-  }
-
-  fimDoEnvio(c) {
-    try { c.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } })); } catch { /* já fechou */ }
-    c.fimEnvio = this.relogio();
+    for (const b of this.fila.splice(0)) {
+      this.mandar(c, paraBase64(b.pcm));
+      c.enviados++;
+      this.recentes.push(b);
+      if (this.recentes.length * BLOCO > this.L.repetir) this.recentes.shift();
+    }
   }
 
   // ------------------------------------------------------------------ silêncio
 
   esperar() {
     const c = this.atual;
-    while (c.enviados % PASSO) this.mandar(c, SILENCIO);       // completa o passo, para a próxima fala abrir um novo
-    if (c.enviados) this.fimDoEnvio(c); else c.fimEnvio = this.relogio();
-    c.fase = 'pausada';
-    if (this.proxima) { this.soltar(this.proxima); this.proxima = null; }
+    this.mudar('espera');
     this.fila = [];
     this.recentes = [];
-    this.mudar('espera');
-    this.renovarGuardado();
+    if (!c.enviados) return;              // ainda sem uso: serve para a próxima fala
+    if (this.relogio() - c.ultimaVoz > this.L.calada) this.soltar(c);     // já disse tudo, e aberta mandaria silêncio, que é cobrado
+    else this.escoar(c);
+    this.atual = this.proxima;
+    this.proxima = null;
+    if (!this.atual) this.conectar();
   }
 
   retomar() {
     const c = this.atual;
-    if (c?.fase === 'pausada') {
-      c.fase = 'pronta';
+    if (c?.fase === 'pronta') {
       c.ultimaMsg = this.relogio();
-      this.mudar('dublando');
-      this.despejar(c);
-    } else {
-      this.tentarEm = 0;
-      this.conectar();
+      return this.assumir(c);
     }
+    this.mudar(this.jaDublou ? 'reconectando' : 'conectando');
+    if (c) return;
+    this.tentarEm = 0;
+    this.conectar();
   }
 
   // ------------------------------------------------------------------ conexões
@@ -192,9 +193,9 @@ export class Sessao {
   conectar(troca = false) {
     const agora = this.relogio();
     const c = { n: ++this.contador, fase: 'token', desde: agora, ultimaMsg: agora, ultimaVoz: 0, prontaEm: 0, vence: 0,
-      enviados: 0, fimEnvio: 0, trocar: false, temVoz: false, completou: false, fila: [], ws: null };
-    if (troca) this.proxima = c;
-    else { this.atual = c; this.mudar(this.jaDublou ? 'reconectando' : 'conectando'); }
+      enviados: 0, fimEnvio: 0, mudos: 0, trocar: false, fila: [], ws: null };
+    if (troca) this.proxima = c; else this.atual = c;
+    if (!troca && this.estado !== 'espera') this.mudar(this.jaDublou ? 'reconectando' : 'conectando');
     const g = this.guardado;
     this.guardado = null;
     const servida = g && g.vence - agora > (troca ? this.L.idade : this.L.tokenMin);
@@ -223,7 +224,7 @@ export class Sessao {
     c.fase = 'pronta';
     c.prontaEm = c.ultimaMsg = this.relogio();
     this.recusas = 0;
-    if (c === this.atual) this.assumir(c);
+    if (c === this.atual && this.estado !== 'espera') this.assumir(c);
     this.renovarGuardado();
   }
 
@@ -246,15 +247,22 @@ export class Sessao {
   renovar() {
     this.semVoz = false;
     this.guardado = this.buscando = null;
-    if (this.atual) this.atual.trocar = true;
+    if (this.estado === 'espera') {
+      if (this.atual) this.soltar(this.atual);
+      this.conectar();
+    } else if (this.atual) this.atual.trocar = true;
+  }
+
+  // Para de receber o som da aba e só termina de falar.
+  escoar(c) {
+    c.fase = 'escoando';
+    c.fimEnvio = this.relogio();
+    this.antigas.push(c);
   }
 
   trocar() {
-    const velha = this.atual;
-    this.fimDoEnvio(velha);
+    this.escoar(this.atual);
     this.recentes = [];
-    velha.fase = 'escoando';
-    this.antigas.push(velha);
     this.atual = this.proxima;
     this.proxima = null;
     this.aoEvento({ tipo: 'troca' });
@@ -359,10 +367,9 @@ export class Sessao {
       const { amostras, volume } = lerPcm(p.inlineData.data);
       if (amostras.length < 3) continue;     // pedaço vazio que às vezes abre o fluxo
       this.aoConsumo({ saida: amostras.length / 24000 });
-      if (volume > VOLUME_VOZ) { c.ultimaVoz = c.ultimaMsg; c.temVoz = true; }
+      if (volume > VOLUME_VOZ) c.ultimaVoz = c.ultimaMsg;
       if (c === this.daVez()) this.aoAudio(amostras); else c.fila.push(amostras);
     }
-    if (sc.turnComplete) c.completou = true;
   }
 
   // Na troca, duas conexões falam ao mesmo tempo. Só a mais antiga toca; a nova espera a vez.
@@ -375,9 +382,7 @@ export class Sessao {
 
   escoou(c, agora) {
     const desde = agora - c.fimEnvio, calada = agora - Math.max(c.ultimaVoz, c.fimEnvio);
-    if (desde > this.L.escoarMax || (c.completou && desde > 1000)) return true;
-    if (desde > this.L.escoarMin && calada > 1500) return true;
-    return desde > 2500 && calada > 700 && !!this.atual?.temVoz && this.atual.fila.length > 0;
+    return desde > this.L.escoarMax || (desde > this.L.escoarMin && calada > this.L.calada);
   }
 
   // ------------------------------------------------------------------ relógio
@@ -410,26 +415,27 @@ export class Sessao {
       if (c.fase === 'token' && agora - c.desde > this.L.token) this.falhar(c, 'rede');
       else if (c.fase === 'abrindo' && agora - c.desde > this.L.abrir) this.falhar(c, 'rede');
     }
-    const a = this.atual;
-    if (a?.fase === 'pronta') {
+    const a = this.atual, espera = this.estado === 'espera';
+    const velha = a?.fase === 'pronta' && (a.trocar || agora - a.prontaEm > (espera ? this.L.pausa : this.L.idade) || agora > a.vence - this.L.rotacao);
+    if (espera) {
+      if (velha) { this.soltar(a); this.atual = null; if (agora - this.mudoDesde < this.L.vigilia) this.conectar(); }
+    } else if (a?.fase === 'pronta') {
       if (agora - a.prontaEm > 30000) { this.falhas = this.cotas = 0; this.falhandoDesde = null; }
       if (a.ws.bufferedAmount > this.L.redeLenta) this.falhar(a, 'rede');
       else if (agora - a.ultimaMsg > this.limiteMudo && agora - this.vozRecente < 3000) {
         this.limiteMudo = Math.min(this.limiteMudo * 2, 300000);
         this.falhar(a, 'rede');
       } else {
-        const velha = a.trocar || agora - a.prontaEm > this.L.idade || agora > a.vence - this.L.rotacao;
         if (velha && !this.proxima && agora >= this.trocaEm) this.conectar(true);
         const p = this.proxima;
         // Troca numa pausa da fala; se ela não vier em 8 s, troca assim mesmo.
         if (p?.fase === 'pronta' && (agora - this.vozRecente > 250 || agora - p.prontaEm > 8000)) this.trocar();
       }
-    } else if (a?.fase === 'pausada') {
-      const calada = agora - Math.max(a.ultimaVoz, a.fimEnvio);
-      const insiste = agora - a.ultimaMsg < 1000 && calada > this.L.escoarMax;   // manda silêncio, que é cobrado
-      if (insiste || agora - a.fimEnvio > this.L.pausa) { this.soltar(a); this.atual = null; }
     }
-    for (const c of [...this.antigas]) if (this.escoou(c, agora)) this.falhar(c, 'fim');
+    for (const c of [...this.antigas]) {
+      if (this.escoou(c, agora)) this.falhar(c, 'fim');
+      else for (; c.fimEnvio + c.mudos * BLOCO <= agora; c.mudos++) this.mandar(c, SILENCIO);
+    }
     if (this.estado === 'encerrando') { if (!this.antigas.length) this.terminar('fim'); return; }
     if (this.estado === 'espera') return;
     if (this.falhandoDesde !== null && agora - this.falhandoDesde > this.L.desistir) return this.terminar('rede');
@@ -443,11 +449,8 @@ export class Sessao {
     if (!this.ativa || this.estado === 'encerrando') return;
     const a = this.atual;
     if (this.proxima) { this.soltar(this.proxima); this.proxima = null; }
-    if (a?.fase === 'pronta' || a?.fase === 'pausada') {
-      if (a.fase === 'pronta') this.fimDoEnvio(a);
-      a.fase = 'escoando';
-      this.antigas.push(a);
-    } else if (a) this.soltar(a);
+    if (a?.fase === 'pronta' && a.enviados) this.escoar(a);
+    else if (a) this.soltar(a);
     this.atual = null;
     if (!this.antigas.length) return this.terminar('fim');
     this.mudar('encerrando');

@@ -72,24 +72,28 @@ describe('Dublador no navegador', { concurrency: JUNTOS }, () => {
     assert.ok((await m.painel()).perdida < 10);
   });
 
-  caso('aviso de encerramento do serviço: a conexão nova assume sem corte', {}, async (m) => {
-    await m.cenario({ aviso_em: 8, vida: 9 });
+  caso('aviso de encerramento do serviço: a conexão nova assume, e a antiga termina a frase', {}, async (m) => {
+    await m.cenario({ modo: 'eco', atraso: 5, aviso_em: 8, vida: 25 });      // 5 s: até onde a tradução real costuma atrasar
     await m.comecar();
     await m.tocar(true);
     await dormir(24000);
-    const p = await m.painel();
+    const p = await m.painel(), fechadas = (await m.registro()).eventos.filter((e) => e.evento === 'fechou');
     assert.equal(p.estado, 'dublando');
     assert.deepEqual([p.quedas, p.perdida], [0, 0]);
-    assert.ok((await m.conexoes()).length >= 2);
+    assert.ok(fechadas.length >= 1);
+    assert.ok(fechadas.every((e) => e.falta === 0), 'nenhuma conexão fechou com fala por traduzir');
   });
 
   caso('guia do vídeo fechada: termina a frase e para com um recado', {}, async (m) => {
+    await m.cenario({ modo: 'eco', atraso: 5 });
     await m.comecar();
     await m.tocar();
-    await dormir(6000);
+    await dormir(7000);
     await m.video.fechar();
     assert.ok(await m.chegar('parado', 12000));
     assert.equal((await m.painel()).aviso, 'O compartilhamento da guia terminou.');
+    await dormir(300);
+    assert.deepEqual((await m.registro()).eventos.filter((e) => e.evento === 'fechou').map((e) => e.falta), [0]);
   });
 
   caso('duas janelas: a segunda avisa e só assume se a pessoa pedir', {}, async (m) => {
@@ -160,7 +164,8 @@ describe('Dublador no navegador', { concurrency: JUNTOS }, () => {
     const p = await m.painel();
     assert.equal(p.estado, 'dublando');
     assert.notEqual(p.economia, '00:00');
-    assert.equal((await m.conexoes()).length, 1);
+    assert.equal(p.quedas, 0);
+    assert.equal((await m.conexoes()).length, 2);      // a fala que volta estreia a segunda
   });
 
   caso('teto da sessão: para antes de passar, com a última frase', { extra: ['--preco', '20'] }, async (m) => {
