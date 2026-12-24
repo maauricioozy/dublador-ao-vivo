@@ -25,6 +25,7 @@ export const LIMITES = Object.freeze({
   preparo: 100,          // silêncio mantido antes da fala que começa
   escoarMin: 4000, escoarMax: 9000,   // tempo para a última frase sair
   calada: 1500,          // sem voz por esse tempo: terminou de falar (dentro da frase, as pausas medidas quase nunca chegam a isso)
+  tocar: 1000,           // sobra, no fim, para o tocador terminar a última frase
   rotacao: 60000,        // antecedência da troca em relação ao vencimento
   idade: 55 * 60000,     // idade máxima de uma conexão
   mudo: 25000,           // conexão aberta que não responde
@@ -88,10 +89,12 @@ export class Sessao {
     this.tentarEm = this.trocaEm = 0;
     this.mudoDesde = null;
     this.vozRecente = 0;
+    this.vozAte = 0;         // até quando ainda há voz por tocar
     this.limiteMudo = this.L.mudo;
     this.jaDublou = false;
   }
 
+  // `credencial`: a que foi pedida antes, para ganhar tempo. Pode ser uma promessa, porque às vezes ela ainda está a caminho.
   iniciar(credencial = null) {
     this.limpar();
     this.ativa = true;
@@ -198,10 +201,9 @@ export class Sessao {
       enviados: 0, fimEnvio: 0, mudos: 0, trocar: false, fila: [], ws: null };
     if (troca) this.proxima = c; else this.atual = c;
     if (!troca && this.estado !== 'espera') this.mudar(this.jaDublou ? 'reconectando' : 'conectando');
-    const g = this.guardado;
+    const guardado = this.guardado, validade = troca ? this.L.idade : this.L.tokenMin;
     this.guardado = null;
-    const servida = g && g.vence - agora > (troca ? this.L.idade : this.L.tokenMin);
-    Promise.resolve().then(() => servida ? g : this.pedirToken())
+    Promise.resolve(guardado).then((d) => d?.vence - agora > validade ? d : this.pedirToken())
       .then((d) => this.abrirConexao(c, d), (e) => this.falhar(c, e?.codigo || 'rede'));
   }
 
@@ -370,12 +372,18 @@ export class Sessao {
     if (sc.outputTranscription?.text) this.aoTexto('traducao', sc.outputTranscription.text);
     for (const p of sc.modelTurn?.parts || []) {
       if (!p.inlineData?.data) continue;
-      const { amostras, volume } = lerPcm(p.inlineData.data);
-      if (amostras.length < 3) continue;     // pedaço vazio que às vezes abre o fluxo
-      this.aoConsumo({ saida: amostras.length / 24000 });
-      if (volume > VOLUME_VOZ) { c.ultimaVoz = c.ultimaMsg; this.esquecerFalhas(); }
-      if (c === this.daVez()) this.aoAudio(amostras); else c.fila.push(amostras);
+      const som = lerPcm(p.inlineData.data);
+      if (som.amostras.length < 3) continue;     // pedaço vazio que às vezes abre o fluxo
+      this.aoConsumo({ saida: som.amostras.length / 24000 });
+      if (som.volume > VOLUME_VOZ) { c.ultimaVoz = c.ultimaMsg; this.esquecerFalhas(); }
+      if (c === this.daVez()) this.tocar(som); else c.fila.push(som);
     }
+  }
+
+  // Depois de uma troca ou de uma queda, a voz chega mais depressa do que toca. O fim da sessão espera por ela.
+  tocar({ amostras, volume }) {
+    if (volume > VOLUME_VOZ) this.vozAte = Math.max(this.vozAte, this.relogio()) + amostras.length / 24;
+    this.aoAudio(amostras);
   }
 
   // Na troca, duas conexões falam ao mesmo tempo. Só a mais antiga toca; a nova espera a vez.
@@ -384,7 +392,7 @@ export class Sessao {
   // A que fechou antes da vez fica na lista até dizer o que guardou.
   passarVez() {
     for (;;) {
-      for (const a of this.daVez()?.fila.splice(0) || []) this.aoAudio(a);
+      for (const som of this.daVez()?.fila.splice(0) || []) this.tocar(som);
       if (this.antigas[0]?.fase !== 'fechada') return;
       this.antigas.shift();
     }
@@ -407,7 +415,7 @@ export class Sessao {
     this.fila = [];
     this.recentes = [];
     this.esquecerFalhas();
-    this.tentarEm = 0;
+    this.tentarEm = this.vozAte = 0;
     this.mudoDesde = null;
     this.aoEvento({ tipo: 'suspensao', segundos: salto / 1000 });
     if (this.estado === 'encerrando') this.terminar('fim');
@@ -445,13 +453,16 @@ export class Sessao {
       if (this.escoou(c, agora)) this.falhar(c, 'fim');
       else for (; c.fimEnvio + c.mudos * BLOCO <= agora; c.mudos++) this.mandar(c, SILENCIO);
     }
-    if (this.estado === 'encerrando') { if (!this.antigas.length) this.terminar('fim'); return; }
+    if (this.estado === 'encerrando') { if (this.acabou()) this.terminar('fim'); return; }
     if (this.estado === 'espera') return;
     if (this.falhandoDesde !== null && this.atual?.fase !== 'pronta' && agora - this.falhandoDesde > this.L.desistir) return this.terminar('rede');
     if (!this.atual && agora >= this.tentarEm) this.conectar();
   }
 
   // ------------------------------------------------------------------ fim
+
+  // Todas as conexões calaram, e o que elas disseram já tocou.
+  acabou() { return !this.antigas.length && this.relogio() >= this.vozAte + this.L.tocar; }
 
   // O compartilhamento acabou: para de enviar e deixa a última frase terminar.
   encerrar() {
@@ -461,7 +472,7 @@ export class Sessao {
     if (a?.fase === 'pronta' && a.enviados) this.escoar(a);
     else if (a) this.soltar(a);
     this.atual = null;
-    if (!this.antigas.length) return this.terminar('fim');
+    if (this.acabou()) return this.terminar('fim');
     this.mudar('encerrando');
   }
 

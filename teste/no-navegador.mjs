@@ -12,7 +12,14 @@ import { ate, dormir, montar } from './navegador.mjs';
 function caso(nome, opcoes, corpo) {
   test(nome, { timeout: 80000 }, async (t) => {
     const m = await montar(opcoes);
-    try { await corpo(m, t); } finally { await m.fechar(); }
+    try {
+      await corpo(m, t);
+    } catch (e) {
+      t.diagnostic(`na tela: ${JSON.stringify(await m.painel().catch(String))}`);
+      throw e;
+    } finally {
+      await m.fechar();
+    }
   });
 }
 const segundos = (a, b) => (b - a) / 1000;
@@ -45,6 +52,33 @@ describe('Dublador no navegador', { concurrency: JUNTOS }, () => {
     t.diagnostic(`fala até a voz: ${real.toFixed(2)} s; cortes: ${p.cortes}`);
     assert.ok(real > 1.6 && real < 2.3);
     assert.ok(p.cortes <= 1);
+  });
+
+  caso('programa local lento no começo: a fala espera guardada', {}, async (m) => {
+    await m.tela.rodar(() => {       // o primeiro pedido fica preso até o teste soltar
+      const original = window.fetch;
+      window.fetch = async (...pedido) => { window.fetch = original; await new Promise((r) => { window.soltar = r; }); return original(...pedido); };
+    });
+    await m.tocar(true);
+    await m.tela.clicar('botao');
+    assert.ok(await m.chegar('conectando'));
+    await dormir(3000);
+    await m.tela.rodar(() => window.soltar());
+    assert.ok(await m.chegar('dublando', 6000));
+    await dormir(300);
+    assert.ok((await m.registro()).segundos > 2.5, 'o que já tinha sido dito foi enviado');
+    assert.equal((await m.painel()).perdida, 0);
+  });
+
+  caso('programa local que fecha e reabre: avisa, segue dublando e tira o aviso', {}, async (m) => {
+    assert.ok(await m.comecar());
+    await m.tocar(true);
+    const avisou = async () => /não está respondendo/.test((await m.painel()).aviso);
+    await m.tela.rodar(() => { window.original = window.fetch; window.fetch = () => Promise.reject(new TypeError()); });
+    assert.ok(await ate(avisou, 13000));
+    assert.equal(await m.estado(), 'dublando');
+    await m.tela.rodar(() => { window.fetch = window.original; });
+    assert.ok(await ate(async () => !await avisou(), 13000));
   });
 
   caso('conexão que cai a cada 7 s: volta sozinha e não perde fala', {}, async (m) => {

@@ -1,6 +1,7 @@
 // Sessão contra um serviço de mentira, em relógio virtual. Rode com: node --test teste/sessao.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { tocar, trechos } from './bancada.mjs';
 import { Mundo, conversa } from './mundo.mjs';
 import { paraBase64, lerPcm } from '../web/sessao.js';
 
@@ -334,6 +335,21 @@ test('fim do compartilhamento deixa a última frase terminar', async () => {
   assert.ok(m.fim.em < 40);
 });
 
+test('guia fechada logo depois de uma queda: a última frase termina de tocar antes do fim', async () => {
+  const m = new Mundo({ amostras: 2400 }), chegadas = [];
+  m.sessao.aoAudio = (som) => chegadas.push([m.agora - m.inicio, som]);
+  m.sessao.iniciar();
+  await m.correr(15);
+  m.derrubar(m.conexoes[0], 1006);      // a volta repete 3 s de fala, que chegam de uma vez e ficam na fila do tocador
+  await m.correr(3);
+  m.sessao.encerrar();
+  await m.correr(15, { voz: false });
+  const calou = trechos(tocar(chegadas).som).at(-1)[1];
+  assert.equal(m.fim.motivo, 'fim');
+  assert.ok(calou <= m.fim.em, `a voz iria até ${calou.toFixed(1)} s, e o som fechou aos ${m.fim.em} s`);
+  assert.ok(m.fim.em - calou < 3);
+});
+
 test('parar cala tudo na hora', async () => {
   const m = await abrir();
   await m.correr(20);
@@ -364,6 +380,26 @@ test('credencial pedida antes é aproveitada; velha demais é trocada', async ()
   n.sessao.iniciar(n.novaCredencial({ vence: n.agora + 60000 }));
   await n.correr(1);
   assert.equal(n.credenciais.filter((c) => !c.sobra).length, 1);
+});
+
+test('credencial do começo que demora a chegar: a fala espera guardada', async () => {
+  let chegou;
+  const m = new Mundo();
+  m.sessao.iniciar(new Promise((r) => { chegou = r; }));
+  await m.correr(4, { voz: conversa });
+  chegou(m.novaCredencial());
+  await m.correr(20, { voz: conversa });
+  await escoar(m);
+  inteiro(m);
+  assert.equal(m.credenciais.filter((c) => !c.sobra).length, 0);
+});
+
+test('credencial do começo que falhou: pede outra na hora', async () => {
+  const m = new Mundo();
+  m.sessao.iniciar(Promise.resolve(new Error('rede')));
+  await m.correr(1);
+  assert.equal(m.sessao.estado, 'dublando');
+  assert.deepEqual(m.eventos, []);
 });
 
 for (const codigo of ['sem_chave', 'chave_recusada', 'limite_mes', 'ocupado']) {

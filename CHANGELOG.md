@@ -11,6 +11,9 @@ Ajustes feitos depois de medir o app ao vivo com o Gemini 4.
 - A voz não estala mais quando a internet trava no meio de uma palavra e volta de uma vez.
 - Se a internet cai e volta durante uma pausa longa, o play volta a dublar. Antes, o app podia encerrar dizendo que estava sem conexão.
 - Com a internet caindo toda hora, o app continua enquanto a voz voltar. Antes, ele demorava cada vez mais para tentar de novo e encerrava aos 10 minutos.
+- Quando a guia do vídeo é fechada logo depois de uma queda da internet, a última frase toca até o fim. Antes, ela podia perder mais de um segundo.
+- Se o Google demora a responder no começo, a fala desses segundos fica guardada e entra na dublagem. Antes, ela se perdia.
+- Se o programa local fecha e reabre no meio de uma dublagem, o gasto do mês continua certo e o aviso na tela some sozinho. Antes, parte do gasto podia ficar de fora ou entrar duas vezes.
 - Depois de uma pausa de até 10 minutos, a dublagem volta sem esperar uma conexão nova.
 - A página de custo e atraso mostra os tempos medidos: em uma conversa, a voz começa cerca de 2,4 segundos depois da fala e termina cerca de 5 segundos depois.
 - O tipo de voz agora avisa que as vozes fixas começam mais tarde.

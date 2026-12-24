@@ -46,12 +46,15 @@ class Base(unittest.TestCase):
     def setUp(self):
         for f in chave.pasta().glob('*'):
             f.unlink()
-        servidor.registro = servidor.Registro()
-        servidor.sessao.update(id=None, visto=0.0, usd=0.0, encerrada=None)
+        self.reabrir()
         servidor.SEM_CUSTO, servidor.desvio = False, 0.0
         self.google.cenario.update(gemini_falso.CENARIO)
         self.google.eventos.clear()
         self.com_chave()
+
+    def reabrir(self):
+        servidor.registro = servidor.Registro()
+        servidor.sessao.update(id=None, visto=0.0, encerrada=None)
 
     def com_chave(self, valor=gemini_falso.CHAVE, origem='variavel'):
         chave.usar(valor, origem)
@@ -185,7 +188,7 @@ class Gasto(Base):
         self.assertEqual(self.token(B)[0], 200)
 
     def test_teto_do_mes_vale_para_todas_as_sessoes(self):
-        servidor.registro.somar(9.999)
+        servidor.registro.somar('sessão de ontem', 9.999)
         self.assertEqual(self.token()[1]['codigo'], 'limite_mes')
         self.postar('/api/ajustes', {'teto_mes': 20})
         self.assertEqual(self.token()[0], 200)
@@ -213,6 +216,14 @@ class Gasto(Base):
             (chave.pasta() / 'dados.json').write_text(ruim, encoding='utf-8')
             with self.subTest(ruim):
                 self.assertEqual(servidor.Registro().ajustes, servidor.PADRAO)
+
+    def test_arquivo_da_versao_anterior_mantem_ajustes_e_gasto(self):
+        mes = time.strftime('%Y-%m')
+        (chave.pasta() / 'dados.json').write_text(json.dumps({'ajustes': {'teto_mes': 20}, 'gasto': {mes: 1.5}}), encoding='utf-8')
+        self.reabrir()
+        self.token()
+        self.assertAlmostEqual(self.pulso(60, 60)[1]['mes'], 1.5 + 60 * servidor.PRECO_SEGUNDO, places=5)
+        self.assertEqual(servidor.registro.ajustes['teto_mes'], 20)
 
     def test_simulador_nao_mexe_no_gasto_de_verdade(self):
         with tempfile.TemporaryDirectory() as raiz:
@@ -252,11 +263,25 @@ class Janelas(Base):
         self.postar('/api/pulso', {'id': A, 'entrada': 30, 'saida': 30})   # chegou atrasado: não reativa nem soma de novo
         self.assertEqual(self.pedir('GET', '/api/config')[1], d)
 
-    def test_programa_reaberto_no_meio_continua_a_sessao(self):
-        self.assertEqual(self.postar('/api/pulso', {'id': A, 'entrada': 100, 'saida': 100})[0], 200)
-        self.assertEqual(servidor.registro.do_mes(), 0)            # o que veio antes já tinha sido somado
-        self.postar('/api/pulso', {'id': A, 'entrada': 110, 'saida': 110})
-        self.assertAlmostEqual(servidor.registro.do_mes(), 10 * servidor.PRECO_SEGUNDO, places=5)
+    def test_programa_reaberto_no_meio_continua_a_sessao_e_a_conta(self):
+        for primeiro in ('/api/pulso', '/api/token', '/api/parar'):       # o que a página pede primeiro depois da volta
+            with self.subTest(primeiro):
+                self.setUp()
+                self.token()
+                self.postar('/api/pulso', {'id': A, 'entrada': 100, 'saida': 100})
+                self.reabrir()
+                for rota in (primeiro, '/api/pulso'):
+                    self.assertEqual(self.postar(rota, {'id': A, 'entrada': 110, 'saida': 110})[0], 200)
+                self.assertAlmostEqual(servidor.registro.do_mes(), 110 * servidor.PRECO_SEGUNDO, places=5)
+
+    def test_o_gasto_da_janela_que_perdeu_a_vez_entra_uma_vez_so(self):
+        self.token()
+        self.postar('/api/pulso', {'id': A, 'entrada': 100, 'saida': 100})
+        self.token(B, assumir=True)
+        self.postar('/api/pulso', {'id': A, 'entrada': 108, 'saida': 108})      # só aqui a primeira descobre
+        self.postar('/api/parar', {'id': B, 'entrada': 50, 'saida': 50})
+        self.postar('/api/parar', {'id': A, 'entrada': 108, 'saida': 108})
+        self.assertAlmostEqual(servidor.registro.do_mes(), 158 * servidor.PRECO_SEGUNDO, places=5)
 
 
 class Portas(Base):

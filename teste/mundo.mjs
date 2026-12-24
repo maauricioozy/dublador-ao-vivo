@@ -11,8 +11,8 @@ import { Sessao } from '../web/sessao.js';
 const PRONTO = 1, FECHADO = 3, PASSO = 10;     // blocos de 100 ms em cada passo
 
 export class Mundo {
-  constructor({ demora = 2000, credencial, limites, vida = 60 * 60000, aviso = 57 * 60000, validade = 62 * 60000, motivo = 'session duration' } = {}) {
-    Object.assign(this, { demora, vida, aviso, validade, motivo });
+  constructor({ demora = 2000, credencial, limites, vida = 60 * 60000, aviso = 57 * 60000, validade = 62 * 60000, motivo = 'session duration', amostras = 4 } = {}) {
+    Object.assign(this, { demora, vida, aviso, validade, motivo, amostras });
     this.agora = 1_000_000_000;
     this.inicio = this.agora;
     this.agenda = [];
@@ -124,8 +124,12 @@ export class Mundo {
     if (this.conexoes.length > 40) this.conexoes = this.conexoes.filter((w) => w.readyState !== FECHADO);
     await this.respirar();
     if (som && this.sessao.ativa) {
-      const pcm = new Int16Array(4);      // o app manda 1.600 amostras; aqui basta o número do bloco
-      if (voz) { pcm[0] = pcm[2] = this.n % 20000 + 1000; pcm[1] = pcm[3] = Math.floor(this.n / 20000) + 1000; this.enviados.push(this.segundos()); this.n++; }
+      const pcm = new Int16Array(this.amostras);      // basta o número do bloco; com 2.400 amostras, a volta dura 100 ms, como a real
+      if (voz) {
+        for (let i = 0; i < pcm.length; i += 2) { pcm[i] = this.n % 20000 + 1000; pcm[i + 1] = Math.floor(this.n / 20000) + 1000; }
+        this.enviados.push(this.segundos());
+        this.n++;
+      }
       this.sessao.audio(pcm.buffer, volume ?? (voz ? 0.1 : 0));
     }
     await this.respirar();

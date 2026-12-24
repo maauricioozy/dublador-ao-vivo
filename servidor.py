@@ -56,7 +56,7 @@ ESTATICOS = {'/': ('index.html', 'text/html; charset=utf-8'),
              **{f'/{n}.woff2': (f'{n}.woff2', 'font/woff2') for n in ('hanken', 'b612')}}
 
 trava = threading.RLock()
-sessao = {'id': None, 'visto': 0.0, 'usd': 0.0, 'encerrada': None}
+sessao = {'id': None, 'visto': 0.0, 'encerrada': None}
 desvio = 0.0             # segundos que o relógio do Google está à frente do relógio deste computador
 
 
@@ -74,11 +74,12 @@ class Registro:
     """Ajustes e gasto estimado de cada mês, num arquivo pequeno na pasta de dados."""
 
     def __init__(self):
-        self.ajustes, self.gasto = dict(PADRAO), {}
+        self.ajustes, self.gasto, self.sessoes = dict(PADRAO), {}, {}
         try:
             d = json.loads(self.arquivo().read_text(encoding='utf-8'))
             self.ajustes.update({k: v for k, v in d['ajustes'].items() if self.vale(k, v)})
             self.gasto = {str(k): float(v) for k, v in d['gasto'].items()}
+            self.sessoes = {str(k): float(v) for k, v in d['sessoes'].items()}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
@@ -94,7 +95,8 @@ class Registro:
     def gravar(self):
         chave.pasta().mkdir(parents=True, exist_ok=True)
         novo = self.arquivo().with_suffix('.novo')
-        novo.write_text(json.dumps({'ajustes': self.ajustes, 'gasto': self.gasto}, indent=2), encoding='utf-8')
+        dados = {'ajustes': self.ajustes, 'gasto': self.gasto, 'sessoes': self.sessoes}
+        novo.write_text(json.dumps(dados, indent=2), encoding='utf-8')
         novo.replace(self.arquivo())
 
     def ajustar(self, pedido):
@@ -107,10 +109,19 @@ class Registro:
     def do_mes(self):
         return self.gasto.get(time.strftime('%Y-%m'), 0.0)
 
-    def somar(self, usd):
-        if usd > 0:
+    def da_sessao(self, sid):
+        return self.sessoes.get(sid, 0.0)
+
+    def somar(self, sid, total):
+        """Leva ao mês só o que esta sessão ainda não tinha somado.
+
+        Os dois números vão juntos para o arquivo. Se o programa fechar no meio de uma sessão, a conta segue do ponto certo.
+        """
+        if total > self.da_sessao(sid):
             mes = time.strftime('%Y-%m')
-            self.gasto[mes] = round(self.gasto.get(mes, 0.0) + usd, 6)
+            self.gasto[mes] = round(self.gasto.get(mes, 0.0) + total - self.da_sessao(sid), 6)
+            self.sessoes.pop(sid, None)
+            self.sessoes = dict([*self.sessoes.items(), (sid, total)][-5:])      # bastam as últimas
             try:
                 self.gravar()
             except OSError:      # antivírus com o arquivo aberto, por exemplo: o valor segue na próxima gravação
@@ -215,7 +226,7 @@ def criar_credencial(valor, segundos, setup, de_novo=True):
 
 def saldos():
     """Quanto ainda dá para gastar nesta sessão e neste mês, em dólares."""
-    return registro.ajustes['teto_sessao'] - sessao['usd'], registro.ajustes['teto_mes'] - registro.do_mes()
+    return registro.ajustes['teto_sessao'] - registro.da_sessao(sessao['id']), registro.ajustes['teto_mes'] - registro.do_mes()
 
 
 def viva():
@@ -223,7 +234,7 @@ def viva():
 
 
 def contabilizar(dados):
-    """A página manda o total de som desde o começo da sessão; aqui entra só a diferença."""
+    """Dólares da sessão até agora. A página manda o total de som desde o começo dela."""
     try:
         entrada, saida = float(dados.get('entrada', 0)), float(dados.get('saida', 0))
     except (TypeError, ValueError):
@@ -236,15 +247,14 @@ def contabilizar(dados):
 def pulso(sid, dados):
     total = contabilizar(dados)
     with trava:
-        if sid == sessao['encerrada']:    # aviso atrasado de uma sessão que já parou
-            return {'mes': registro.do_mes(), 'sessao': total}
-        if sessao['id'] is None:          # o servidor reabriu no meio de uma sessão: continua do ponto em que ela está
-            sessao.update(id=sid, usd=total)
-        if sessao['id'] != sid:
+        registro.somar(sid, total)        # já foi gasto, mesmo que outra janela tenha assumido
+        if sessao['id'] is None and sid != sessao['encerrada']:      # o programa reabriu no meio da sessão
+            sessao['id'] = sid
+        if sessao['id'] == sid:
+            sessao['visto'] = time.monotonic()
+        elif sid != sessao['encerrada']:  # a encerrada só mandou um aviso atrasado
             raise Falha('assumida', 'A dublagem continuou em outra janela.', 409)
-        registro.somar(total - sessao['usd'])
-        sessao.update(usd=max(sessao['usd'], total), visto=time.monotonic())
-        return {'mes': registro.do_mes(), 'sessao': sessao['usd']}
+        return {'mes': registro.do_mes(), 'sessao': registro.da_sessao(sid)}
 
 
 def entregar_credencial(sid, dados):
@@ -257,7 +267,7 @@ def entregar_credencial(sid, dados):
         if sessao['id'] != sid:
             if viva() and not dados.get('assumir'):
                 raise Falha('ocupado', 'O Dublador já está em uso em outra janela.', 409)
-            sessao.update(id=sid, usd=0.0)
+            sessao['id'] = sid
         sessao['visto'] = time.monotonic()
         da_sessao, do_mes = saldos()
         setup = montar_setup(bool(dados.get('reserva')), bool(dados.get('sem_voz')))
@@ -380,9 +390,9 @@ class Tratador(BaseHTTPRequestHandler):
             return pulso(sid, dados)
         if rota == '/api/parar':
             with trava:
-                if sessao['id'] == sid:
-                    pulso(sid, dados)
-                    sessao.update(id=None, usd=0.0, encerrada=sid)
+                registro.somar(sid, contabilizar(dados))
+                if sessao['id'] in (None, sid):
+                    sessao.update(id=None, encerrada=sid)
                 return configuracao()
         if rota == '/api/ajustes':
             with trava:

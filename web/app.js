@@ -174,7 +174,7 @@ async function comecar(assumir = false) {
   if (!cfg.chave || cfg.chave === 'ilegivel') return pedirChave();
   if (cfg.mes + ULTIMA_FRASE * cfg.preco.saida >= cfg.ajustes.teto_mes) return avisar(FINAIS.limite_mes);
   const minha = s = { id: crypto.randomUUID(), entrada: 0, saida: 0, quedas: 0, perdida: 0, economia: 0, contada: 0,
-    mesAntes: cfg.mes, falas: [], medidas: [], medidaEm: null, ultimaVoz: -Infinity, pulsoEm: performance.now(), motivo: '', tocador: {}, texto: {}, assumir };
+    mesAntes: cfg.mes, falas: [], medidas: [], medidaEm: null, ultimaVoz: -Infinity, pulsoEm: performance.now(), motivo: '', semPrograma: '', tocador: {}, texto: {}, assumir };
   avisar();
   mostrarEstado('escolhendo');
   const escolha = navigator.mediaDevices.getDisplayMedia({
@@ -190,8 +190,6 @@ async function comecar(assumir = false) {
     if (!minha.stream.getAudioTracks().length) return parar('A guia veio sem som. Escolha uma guia do navegador e marque a opção de compartilhar também o áudio.');
     await ligarSom(minha);
     if (s !== minha) return soltar(minha);
-    const pronta = await credencial;
-    if (s !== minha) return;
     minha.sessao = new Sessao({
       obterToken: (pedido) => pedirCredencial(minha, pedido),
       aoAudio: (amostras) => minha.no.port.postMessage(amostras, [amostras.buffer]),
@@ -202,7 +200,7 @@ async function comecar(assumir = false) {
       aoFim: terminou,
     });
     limparTextos();
-    minha.sessao.iniciar(pronta?.url ? pronta : null);
+    minha.sessao.iniciar(credencial);
     minha.relogio = setInterval(tique, 250);
   } catch (e) {
     if (s === minha) parar(e.name === 'NotAllowedError' ? 'Nenhuma guia foi escolhida. Quando quiser, é só começar de novo.' : 'Não consegui abrir o som desta guia. Tente de novo ou escolha outra.');
@@ -213,13 +211,20 @@ async function pedirCredencial(minha, pedido) {
   try {
     const d = await postar('/api/token', { id: minha.id, assumir: minha.assumir, ...pedido });
     minha.assumir = false;
-    if (minha.semPrograma) { minha.semPrograma = false; avisar(); }
+    semPrograma(minha);
     return d;
   } catch (e) {
     minha.recado = e.message;
-    if (e.codigo === 'local') { minha.semPrograma = true; avisar(e.message); }
+    if (e.codigo === 'local') semPrograma(minha, e.message);
     throw e;
   }
+}
+
+// O programa local parou de responder: põe o recado. Voltou: tira.
+function semPrograma(minha, recado = '') {
+  if (s !== minha || minha.semPrograma === recado) return;
+  minha.semPrograma = recado;
+  avisar(recado);
 }
 
 async function ligarSom(minha) {
@@ -269,11 +274,10 @@ function aoBloco(minha, { pcm, volume }) {
 function pulsar(minha, agora) {
   minha.pulsoEm = agora;
   postar('/api/pulso', { id: minha.id, entrada: minha.entrada, saida: minha.saida })
-    .then((d) => { if (s === minha) minha.mesAntes = Math.max(0, d.mes - d.sessao); })
+    .then((d) => { minha.mesAntes = Math.max(0, d.mes - d.sessao); semPrograma(minha); })
     .catch((e) => {
-      if (s !== minha) return;
-      if (e.codigo === 'assumida') parar(e.message);
-      else if (e.codigo === 'local') { minha.semPrograma = true; avisar(e.message); }
+      if (e.codigo === 'assumida' && s === minha) parar(e.message);
+      else if (e.codigo === 'local') semPrograma(minha, e.message);
     });
 }
 
