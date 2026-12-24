@@ -64,11 +64,22 @@ test('fila acima de 12 s: pula para uma pausa e conta a fala pulada', () => {
   assert.ok(r.pulados > 1 && r.pulados < 12, String(r.pulados));
 });
 
+const maior = (s) => s.reduce((m, v, i) => Math.max(m, i ? Math.abs(v - s[i - 1]) : 0), 0);
+
 test('o som nunca estala: sem salto maior que o da própria gravação', () => {
-  const maior = (s) => s.reduce((m, v, i) => Math.max(m, i ? Math.abs(v - s[i - 1]) : 0), 0), al = sorteio(3);
+  const al = sorteio(3);
   const r = passou((ms) => ms + al() * 300);
   assert.ok(r.som.every(Number.isFinite));
   assert.ok(maior(r.som) <= maior(VOZ) * 1.15, `${maior(r.som)} contra ${maior(VOZ)}`);
+});
+
+test('rede que trava no meio da fala e volta de uma vez: a voz recomeça suave, sem estalo', () => {
+  const tom = Float32Array.from({ length: 10 * TAXA }, (_, i) => 0.3 * Math.sin(i * Math.PI / 125));     // grave: a onda anda devagar
+  for (const n of [20, 21, 22, 23]) {
+    const r = tocar(falaContinua(tom, 0.5, (i) => i === n ? 3000 : 0));
+    assert.equal(r.cortes, 2);     // a travada e o fim do som
+    assert.ok(maior(r.som) < maior(tom) * 2, `salto de ${maior(r.som).toFixed(3)}, contra ${maior(tom).toFixed(3)} do tom`);
+  }
 });
 
 test('avisa quando a voz começa e quando a anterior tinha acabado', () => {

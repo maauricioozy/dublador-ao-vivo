@@ -169,10 +169,11 @@ export class Sessao {
     this.fila = [];
     this.recentes = [];
     if (!c.enviados) return;              // ainda sem uso: serve para a próxima fala
-    if (this.relogio() - c.ultimaVoz > this.L.calada) this.soltar(c);     // já disse tudo, e aberta mandaria silêncio, que é cobrado
-    else this.escoar(c);
     this.atual = this.proxima;
     this.proxima = null;
+    this.escoar(c);
+    // Já disse tudo: fecha agora, porque aberta mandaria silêncio, que é cobrado.
+    if (this.relogio() - c.ultimaVoz > this.L.calada) this.falhar(c, 'fim');
     if (!this.atual) this.conectar();
   }
 
@@ -307,16 +308,14 @@ export class Sessao {
     if (!this.viva(c)) return;
     const agora = this.relogio();
     this.soltar(c);
-    if (this.antigas.includes(c)) {
-      this.antigas = this.antigas.filter((x) => x !== c);
-      return this.passarVez();
-    }
+    if (this.antigas.includes(c)) return this.passarVez();
     if (c === this.proxima) {
       this.proxima = null;
       this.trocaEm = agora + 5000;
       return;
     }
     this.atual = null;
+    if (c.fila.length) this.antigas.push(c);
     if (this.estado === 'espera') return;
     this.fila.unshift(...this.recentes.splice(0));
     if (this.proxima) {                      // a próxima já estava a caminho: ela assume
@@ -375,9 +374,13 @@ export class Sessao {
   // Na troca, duas conexões falam ao mesmo tempo. Só a mais antiga toca; a nova espera a vez.
   daVez() { return this.antigas[0] || this.atual; }
 
+  // A que fechou antes da vez fica na lista até dizer o que guardou.
   passarVez() {
-    const c = this.daVez();
-    if (c) for (const a of c.fila.splice(0)) this.aoAudio(a);
+    for (;;) {
+      for (const a of this.daVez()?.fila.splice(0) || []) this.aoAudio(a);
+      if (this.antigas[0]?.fase !== 'fechada') return;
+      this.antigas.shift();
+    }
   }
 
   escoou(c, agora) {
@@ -432,7 +435,7 @@ export class Sessao {
         if (p?.fase === 'pronta' && (agora - this.vozRecente > 250 || agora - p.prontaEm > 8000)) this.trocar();
       }
     }
-    for (const c of [...this.antigas]) {
+    for (const c of this.antigas.filter((x) => x.fase === 'escoando')) {
       if (this.escoou(c, agora)) this.falhar(c, 'fim');
       else for (; c.fimEnvio + c.mudos * BLOCO <= agora; c.mudos++) this.mandar(c, SILENCIO);
     }

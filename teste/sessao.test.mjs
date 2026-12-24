@@ -60,6 +60,24 @@ test('a conexão antiga recebe silêncio só até calar, e fecha', async () => {
   assert.ok(mudos > 40 && mudos < 60, `recebeu ${mudos / 10} s de silêncio`);
 });
 
+// Na troca, a conexão nova pode falar antes de a antiga terminar. O que ela disse espera a vez, mesmo que ela feche antes disso.
+for (const [caso, depois] of [
+  ['outra troca', (m) => { m.sessao.renovar(); return m.correr(0.6, { voz: false }); }],
+  ['uma queda', async (m) => { await m.correr(2); m.derrubar(m.conexoes[1], 1006); }],
+  ['silêncio', (m) => m.correr(12, { voz: false })],
+]) test(`troca seguida de ${caso}: toda fala que chegou toca`, async () => {
+  const demoras = [8000], m = await abrir({ demora: () => demoras.pop() ?? 1500 });
+  await m.correr(10, { voz: conversa });
+  m.sessao.renovar();
+  while (!m.conexoes[1]?.blocos.length) await m.correr(0.1, { voz: conversa(m.segundos()) });
+  await m.correr(0.3);
+  await depois(m);
+  await m.correr(10, { voz: conversa });
+  await escoar(m, 12);
+  assert.equal(m.balanco().perdidos.length, 0);
+  assert.equal(m.ouvidos.length, m.entregues);
+});
+
 test('credencial perto de vencer é trocada antes', async () => {
   const m = await abrir({ validade: 120000 });
   await m.correr(400, { voz: conversa });

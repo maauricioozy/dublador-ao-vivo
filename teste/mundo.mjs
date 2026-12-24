@@ -5,7 +5,7 @@
 // exatamente o que foi ouvido, o que se perdeu, o que repetiu e o que saiu fora de ordem.
 //
 // Como o serviço de verdade, medido em 24/12/2026, ele trata o som em passos de 1 s e só traduz um passo quando chega o som
-// seguinte. O passo que estava aberto quando o envio parou se perde.
+// seguinte. O passo que estava aberto quando o envio parou se perde. `demora` pode ser uma função, chamada em cada conexão.
 import { Sessao } from '../web/sessao.js';
 
 const PRONTO = 1, FECHADO = 3, PASSO = 10;     // blocos de 100 ms em cada passo
@@ -25,6 +25,7 @@ export class Mundo {
     this.credenciais = [];
     this.n = 0;                  // número do próximo bloco com voz
     this.enviados = [];
+    this.entregues = 0;          // blocos com voz que chegaram à sessão: todos precisam tocar
     this.ouvidos = [];
     this.estados = [];
     this.eventos = [];
@@ -54,6 +55,7 @@ export class Mundo {
 
   abrir(url) {
     const m = this, ws = { url, readyState: 0, bufferedAmount: 0, blocos: [], passo: [], abriuEm: m.agora, ultimoSom: m.agora,
+      demora: typeof m.demora === 'function' ? m.demora() : m.demora,
       send(texto) { if (ws.readyState !== PRONTO) throw new Error('fechado'); m.servir(ws, JSON.parse(texto)); },
       close() { ws.readyState = FECHADO; ws.fechouEm = m.agora; } };
     m.conexoes.push(ws);
@@ -76,6 +78,7 @@ export class Mundo {
 
   dizer(ws, dados) {
     if (ws.readyState !== PRONTO || !this.rede || (this.mudo && dados.serverContent)) return;
+    if (ws.onmessage && /[^A=]/.test(dados.serverContent?.modelTurn.parts[0].inlineData.data || '')) this.entregues++;
     ws.onmessage?.({ data: JSON.stringify(dados) });
   }
 
@@ -90,7 +93,7 @@ export class Mundo {
     ws.ultimoSom = this.agora;
     ws.blocos.push(/[^A=]/.test(audio.data));       // tem voz?
     if (ws.passo.length === PASSO) for (const { data, em } of ws.passo.splice(0)) {
-      this.depois(em + this.demora - this.agora, () => this.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data } }] } } }));
+      this.depois(em + ws.demora - this.agora, () => this.dizer(ws, { serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data } }] } } }));
     }
     ws.passo.push({ data: audio.data, em: this.agora });
   }

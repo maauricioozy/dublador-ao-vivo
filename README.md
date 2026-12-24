@@ -229,7 +229,7 @@ node --test teste/no-navegador.mjs
 
 Os `.mjs` pedem o Node e foram rodados no 26, sem instalar nenhum pacote.
 
-O primeiro passa por chave, credenciais, tetos, gasto e proteção contra outros sites. O segundo simula quedas, trocas de conexão, silêncio e oito horas seguidas, e mede atraso e cortes. O terceiro abre e fecha o app em um usuário inventado. O quarto dubla em um navegador sem janela e provoca as falhas. Nenhum deles gasta nem aparece na sua tela, e os três primeiros rodam no GitHub a cada mudança.
+O primeiro passa por chave, credenciais, tetos, gasto e proteção contra outros sites. O segundo simula quedas, trocas de conexão, silêncio, oito horas seguidas e 120 conversas sorteadas, e mede atraso, cortes e estalos. O terceiro abre e fecha o app em um usuário inventado. O quarto dubla em um navegador sem janela e provoca as falhas. Nenhum deles gasta nem aparece na sua tela, e os três primeiros rodam no GitHub a cada mudança.
 
 O GIF, o vídeo e as fotos mostram o app de verdade ligado ao simulador, e `node teste/gravar_demonstracao.mjs` refaz todos. A moldura com as guias é desenhada pelo roteiro. A fala em inglês é sintética, e a voz em português saiu de uma sessão real do Gemini.
 

@@ -7,6 +7,8 @@ Ajustes feitos depois de medir o app ao vivo com o Gemini 4.
 - A voz falha menos quando a internet oscila. Nas mesmas 13 sessões com o serviço do Google, os cortes por oscilação caíram de 13 para 3.
 - A voz começa mais cedo na primeira fala e depois de um silêncio de 8 segundos ou mais: em cerca de 1,9 segundo, contra 2,4 antes.
 - O fim da frase não some mais quando o app troca de conexão, quando a guia do vídeo é fechada nem quando o teto é atingido. Antes, o último segundo de fala podia ficar sem tradução.
+- Mudar a voz duas vezes seguidas não come mais um pedaço da fala. O mesmo podia acontecer quando a internet caía logo depois de uma troca de conexão.
+- A voz não estala mais quando a internet trava no meio de uma palavra e volta de uma vez.
 - Depois de uma pausa de até 10 minutos, a dublagem volta sem esperar uma conexão nova.
 - A página de custo e atraso mostra os tempos medidos: em uma conversa, a voz começa cerca de 2,4 segundos depois da fala e termina cerca de 5 segundos depois.
 - O tipo de voz agora avisa que as vozes fixas começam mais tarde.

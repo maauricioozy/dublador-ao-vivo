@@ -189,7 +189,7 @@ class Tocador extends AudioWorkletProcessor {
     const excesso = this.sobra() - this.alvo() - FOLGA_LIVRE;
     this.velocidade = excesso > 0 ? Math.min(VELOCIDADE_MAX, 1 + excesso * 0.2) : 1;
     this.divida = this.velocidade === 1 ? 0 : this.divida + QUADRO * (this.velocidade - 1);
-    if (this.divida >= PERIODO_MIN && this.disponivel() >= PERIODO_MAX + JANELA + QUADRO) {
+    if (this.divida >= PERIODO_MIN && !this.subir && this.disponivel() >= PERIODO_MAX + JANELA + QUADRO) {
       const { distancia, melhor } = this.periodo();
       if (melhor > 0.55 || this.divida > PERIODO_MAX) {
         for (let i = 0; i < QUADRO; i++) {

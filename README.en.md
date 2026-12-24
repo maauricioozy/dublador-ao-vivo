@@ -234,7 +234,7 @@ node --test teste/no-navegador.mjs
 
 The `.mjs` files need Node and were run on version 26, without installing any package.
 
-The first one covers the key, the credentials, the limits, the cost and the protection against other sites. The second simulates drops, connection switches, silence and eight hours in a row, and measures delay and gaps. The third opens and closes the app under a made-up user. The fourth dubs in a browser without a window and causes the failures on purpose. None of them costs anything or shows up on your screen, and the first three run on GitHub at every change.
+The first one covers the key, the credentials, the limits, the cost and the protection against other sites. The second simulates drops, connection switches, silence, eight hours in a row and 120 random conversations, and measures delay, gaps and clicks. The third opens and closes the app under a made-up user. The fourth dubs in a browser without a window and causes the failures on purpose. None of them costs anything or shows up on your screen, and the first three run on GitHub at every change.
 
 The GIF, the video and the photos show the real app connected to the simulator, and `node teste/gravar_demonstracao.mjs` makes all of them again. The frame with the tabs is drawn by the script. The English speech is synthetic, and the Portuguese voice came from a real Gemini session.
 
