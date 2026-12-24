@@ -136,6 +136,46 @@ test('rede que não volta: desiste depois de 10 minutos e diz por quê', async (
   assert.ok(m.credenciais.length < 110, 'não martela o serviço');
 });
 
+test('internet que cai e volta com o vídeo pausado: o play, 15 minutos depois, volta a dublar', async () => {
+  const m = await abrir();
+  await m.correr(30, { voz: conversa });
+  m.rede = false;
+  await m.correr(60, { voz: false });
+  m.rede = true;
+  await m.correr(900, { voz: false });
+  const play = m.n;
+  await m.correr(30, { voz: conversa });
+  await escoar(m, 8);
+  assert.equal(m.fim, null);
+  assert.ok(m.ouvidos.filter((n) => n >= play).length === m.n - play, 'a fala depois do play sai inteira');
+});
+
+test('internet que volta pouco antes dos 10 minutos: segue dublando', async () => {
+  const m = await abrir();
+  await m.correr(30);
+  m.rede = false;
+  await m.correr(585);
+  m.rede = true;
+  await m.correr(60);
+  assert.deepEqual([m.fim, m.sessao.estado], [null, 'dublando']);
+});
+
+for (const vida of [4, 20]) {
+  test(`conexão que cai a cada ${vida} s por 15 minutos: não desiste nem perde fala`, async () => {
+    const m = await abrir({ vida: vida * 1000 });
+    await m.correr(900, { voz: conversa });
+    await escoar(m, 8);
+    assert.deepEqual([m.fim, m.balanco().perdidos.length], [null, 0]);
+  });
+}
+
+test('serviço que aceita e derruba sem dublar: desiste depois de 10 minutos', async () => {
+  const m = await abrir({ vida: 1500 });
+  await m.correr(700);
+  assert.equal(m.fim?.motivo, 'rede');
+  assert.ok(m.fim.em > 590 && m.fim.em < 640, `desistiu aos ${m.fim.em} s`);
+});
+
 test('silêncio longo para de gastar e a fala seguinte volta inteira', async () => {
   const m = await abrir();
   await m.correr(30, { voz: conversa });
@@ -342,6 +382,13 @@ test('cota esgotada: tenta poucas vezes, com calma', async () => {
   await m.correr(120);
   assert.equal(m.fim.motivo, 'cota');
   assert.equal(m.credenciais.length, 4);
+});
+
+test('cota esgotada com alguma dublagem entre os avisos: para e diz por quê', async () => {
+  const m = await abrir({ vida: 6000, motivo: 'You exceeded your current quota' });
+  await m.correr(120, { voz: conversa });
+  assert.equal(m.fim?.motivo, 'cota');
+  assert.ok(m.ouvidos.length > 50);
 });
 
 test('modelo principal recusado: passa para o reserva e avisa', async () => {

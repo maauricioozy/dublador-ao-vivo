@@ -11,8 +11,8 @@ import { Sessao } from '../web/sessao.js';
 const PRONTO = 1, FECHADO = 3, PASSO = 10;     // blocos de 100 ms em cada passo
 
 export class Mundo {
-  constructor({ demora = 2000, credencial, limites, vida = 60 * 60000, aviso = 57 * 60000, validade = 62 * 60000 } = {}) {
-    Object.assign(this, { demora, vida, aviso, validade });
+  constructor({ demora = 2000, credencial, limites, vida = 60 * 60000, aviso = 57 * 60000, validade = 62 * 60000, motivo = 'session duration' } = {}) {
+    Object.assign(this, { demora, vida, aviso, validade, motivo });
     this.agora = 1_000_000_000;
     this.inicio = this.agora;
     this.agenda = [];
@@ -117,7 +117,7 @@ export class Mundo {
       if (ws.readyState !== PRONTO) continue;
       const idade = this.agora - ws.abriuEm;
       if (!this.rede && !this.sumir) this.derrubar(ws, 1006);
-      else if (idade >= this.vida) this.derrubar(ws, 1011, 'session duration');
+      else if (idade >= this.vida) this.derrubar(ws, 1011, this.motivo);
       else if (idade >= this.aviso && !ws.avisou) { ws.avisou = true; this.dizer(ws, { goAway: { timeLeft: '180s' } }); }
       else if (this.agora - ws.ultimoSom > 120000) this.derrubar(ws, 1008, 'inactivity');
     }

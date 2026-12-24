@@ -28,7 +28,7 @@ export const LIMITES = Object.freeze({
   rotacao: 60000,        // antecedência da troca em relação ao vencimento
   idade: 55 * 60000,     // idade máxima de uma conexão
   mudo: 25000,           // conexão aberta que não responde
-  desistir: 10 * 60000,  // tempo total tentando antes de parar
+  desistir: 10 * 60000,  // tempo sem conseguir dublar antes de parar
   redeLenta: 220000,     // bytes parados na saída: cerca de 5 s de som
   tokenMin: 3 * 60000,   // validade mínima para usar a credencial guardada
 });
@@ -166,6 +166,7 @@ export class Sessao {
   esperar() {
     const c = this.atual;
     this.mudar('espera');
+    this.esquecerFalhas();
     this.fila = [];
     this.recentes = [];
     if (!c.enviados) return;              // ainda sem uso: serve para a próxima fala
@@ -340,6 +341,12 @@ export class Sessao {
     this.mudar(this.jaDublou ? 'reconectando' : 'conectando');
   }
 
+  // Dublou, ficou 30 s de pé ou chegou a uma pausa: a conexão está boa, e o prazo para desistir recomeça.
+  esquecerFalhas() {
+    this.falhas = 0;
+    this.falhandoDesde = null;
+  }
+
   // A internet voltou: tenta já, sem esperar o próximo intervalo.
   tentarJa() {
     this.falhas = 0;
@@ -366,7 +373,7 @@ export class Sessao {
       const { amostras, volume } = lerPcm(p.inlineData.data);
       if (amostras.length < 3) continue;     // pedaço vazio que às vezes abre o fluxo
       this.aoConsumo({ saida: amostras.length / 24000 });
-      if (volume > VOLUME_VOZ) c.ultimaVoz = c.ultimaMsg;
+      if (volume > VOLUME_VOZ) { c.ultimaVoz = c.ultimaMsg; this.esquecerFalhas(); }
       if (c === this.daVez()) this.aoAudio(amostras); else c.fila.push(amostras);
     }
   }
@@ -399,8 +406,7 @@ export class Sessao {
     this.antigas = [];
     this.fila = [];
     this.recentes = [];
-    this.falhas = 0;
-    this.falhandoDesde = null;
+    this.esquecerFalhas();
     this.tentarEm = 0;
     this.mudoDesde = null;
     this.aoEvento({ tipo: 'suspensao', segundos: salto / 1000 });
@@ -423,7 +429,7 @@ export class Sessao {
     if (espera) {
       if (velha) { this.soltar(a); this.atual = null; if (agora - this.mudoDesde < this.L.vigilia) this.conectar(); }
     } else if (a?.fase === 'pronta') {
-      if (agora - a.prontaEm > 30000) { this.falhas = this.cotas = 0; this.falhandoDesde = null; }
+      if (agora - a.prontaEm > 30000) { this.esquecerFalhas(); this.cotas = 0; }
       if (a.ws.bufferedAmount > this.L.redeLenta) this.falhar(a, 'rede');
       else if (agora - a.ultimaMsg > this.limiteMudo && agora - this.vozRecente < 3000) {
         this.limiteMudo = Math.min(this.limiteMudo * 2, 300000);
@@ -441,7 +447,7 @@ export class Sessao {
     }
     if (this.estado === 'encerrando') { if (!this.antigas.length) this.terminar('fim'); return; }
     if (this.estado === 'espera') return;
-    if (this.falhandoDesde !== null && agora - this.falhandoDesde > this.L.desistir) return this.terminar('rede');
+    if (this.falhandoDesde !== null && this.atual?.fase !== 'pronta' && agora - this.falhandoDesde > this.L.desistir) return this.terminar('rede');
     if (!this.atual && agora >= this.tentarEm) this.conectar();
   }
 
